@@ -1,4 +1,9 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:http/http.dart' as http;
+import '../core/api.dart';
+import '../core/helpers.dart';
 
 class ClarificationScreen extends StatefulWidget {
   const ClarificationScreen({Key? key}) : super(key: key);
@@ -8,41 +13,68 @@ class ClarificationScreen extends StatefulWidget {
 }
 
 class _ClarificationScreenState extends State<ClarificationScreen> {
-  // Toggle state: true = Clarification (State A), false = Manual Selection (State B)
-  // In a real app, this is determined by the backend AI response.
-  bool _isClarificationState = true;
-
-  // State A: Clarification
+  final _secureStorage = const FlutterSecureStorage();
   final List<String> _clarificationOptions = [
     'مشكلة في الأجهزة (Hardware)',
     'مشكلة في البرامج (Software)',
     'مشكلة في الشبكة أو الاتصال (Network)',
     'أخرى',
   ];
+
+  bool _isClarificationState = true;
   String? _selectedClarificationOption;
   final TextEditingController _detailsController = TextEditingController();
-
-  // State B: Manual Selection
-  final List  _departments = [
-    {
-      'name': 'IT Support',
-      'description': 'الدعم الفني، مشاكل الشبكة، والصيانة التقنية.',
-      'icon': Icons.computer_rounded,
-    },
-    {
-      'name': 'Maintenance & Facilities',
-      'description': 'صيانة المرافق، الأعطال الكهربائية، والنظافة.',
-      'icon': Icons.build_rounded,
-    },
-    {
-      'name': 'Student Affairs',
-      'description': 'الاستفسارات الأكاديمية، وثائق التخرج، وشؤون الطلاب.',
-      'icon': Icons.school_rounded,
-    },
-  ];
+  List<Map<String, dynamic>> _departments = [];
   String? _selectedDepartment;
-
   bool _isLoading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadDepartments();
+  }
+
+  Future<void> _loadDepartments() async {
+    try {
+      final response = await Api.get('/departments');
+
+      if (!mounted) return;
+      if (await Api.handleUnauthorized(context, response)) return;
+
+      if (response.statusCode == 200) {
+        final data = Api.decode(response);
+        final items = (data['data'] as List?) ?? const [];
+        if (mounted) {
+          setState(() {
+            _departments = items.map<Map<String, dynamic>>((item) => {
+              'id': item['id'],
+              'name': localized(item['name'], fallback: 'القسم'),
+              'slug': item['slug'] ?? '',
+              'description': item['description'],
+              'icon': _departmentIconForSlug(item['slug']),
+            }).toList();
+          });
+        }
+      }
+    } on SessionExpired {
+      if (mounted) await Api.expireSession(context);
+    } catch (_) {
+      // ignore, UI still works with empty departments.
+    }
+  }
+
+  IconData _departmentIconForSlug(String? slug) {
+    switch (slug) {
+      case 'it_support':
+        return Icons.computer_rounded;
+      case 'maintenance_facilities':
+        return Icons.build_rounded;
+      case 'student_affairs':
+        return Icons.school_rounded;
+      default:
+        return Icons.business_rounded;
+    }
+  }
 
   @override
   void dispose() {
@@ -52,25 +84,22 @@ class _ClarificationScreenState extends State<ClarificationScreen> {
 
   Future<void> _handleContinue() async {
     if (_isClarificationState && _selectedClarificationOption == null) {
-      return; // Should be disabled anyway
+      return;
     }
     if (!_isClarificationState && _selectedDepartment == null) {
-      return; // Should be disabled anyway
+      return;
     }
 
     setState(() {
       _isLoading = true;
     });
 
-    // Simulate API Call
-    await Future.delayed(const Duration(seconds: 2));
+    await Future.delayed(const Duration(milliseconds: 300));
 
     if (mounted) {
       setState(() {
         _isLoading = false;
       });
-      // Proceed to S09 (AI Analysis) or C01 (Confirm)
-      // Navigator.pushNamed(context, '/ai_analysis');
     }
   }
 

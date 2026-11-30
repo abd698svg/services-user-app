@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../core/api.dart';
 
 class MyRequestsScreen extends StatefulWidget {
   const MyRequestsScreen({Key? key}) : super(key: key);
@@ -8,48 +9,10 @@ class MyRequestsScreen extends StatefulWidget {
 }
 
 class _MyRequestsScreenState extends State<MyRequestsScreen> {
-  int _selectedFilter = 0; // 0: All, 1: Active, 2: Completed
+  int _selectedFilter = 0;
   bool _isLoading = true;
   bool _hasError = false;
-
-  // Mock Data representing API response
-  final List  _allRequests = [
-    {
-      'id': '1024',
-      'title': 'مشكلة في الاتصال بشبكة الواي فاي في مبنى كلية الهندسة',
-      'department': 'IT Support',
-      'status': 'In Progress', // New, Under Review, In Progress, Resolved, Closed
-      'date': '24 أكتوبر 2023',
-    },
-    {
-      'id': '1023',
-      'title': 'طلب صيانة مكيف الهواء في قاعة المحاضرات 204',
-      'department': 'Maintenance & Facilities',
-      'status': 'Under Review',
-      'date': '23 أكتوبر 2023',
-    },
-    {
-      'id': '1015',
-      'title': 'استفسار حول إجراءات تأجيل الفصل الدراسي',
-      'department': 'Student Affairs',
-      'status': 'Resolved',
-      'date': '15 أكتوبر 2023',
-    },
-    {
-      'id': '1009',
-      'title': 'عدم القدرة على الدخول إلى البوابة الأكاديمية',
-      'department': 'IT Support',
-      'status': 'Closed',
-      'date': '10 أكتوبر 2023',
-    },
-    {
-      'id': '1002',
-      'title': 'الإبلاغ عن تسرب مياه في دورة مياه المبنى الرئيسي',
-      'department': 'Maintenance & Facilities',
-      'status': 'New',
-      'date': '05 أكتوبر 2023',
-    },
-  ];
+  List<Map<String, dynamic>> _allRequests = [];
 
   @override
   void initState() {
@@ -63,28 +26,86 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
       _hasError = false;
     });
 
-    // Simulate Network Request
-    await Future.delayed(const Duration(seconds: 2));
+    try {
+      final response = await Api.get('/requests');
 
-    if (mounted) {
-      setState(() {
-        _isLoading = false;
-        // _hasError = true; // Uncomment to test error state
-      });
+      if (!mounted) return;
+      if (await Api.handleUnauthorized(context, response)) return;
+
+      if (response.statusCode == 200) {
+        final data = Api.decode(response);
+        final items = (data['data'] as List?) ?? const [];
+
+        if (mounted) {
+          setState(() {
+            _allRequests = items.map<Map<String, dynamic>>((item) {
+              final status = _displayStatus(item['status']?.toString() ?? 'new');
+              final department = (item['department'] as Map<String, dynamic>?) ?? {};
+              final departmentName = ((department['name'] as Map<String, dynamic>?) ?? {'ar': 'القسم'} )['ar'] ?? 'القسم';
+              final createdAt = item['created_at']?.toString() ?? '';
+              return {
+                'id': item['id'],
+                'title': item['title'] ?? '',
+                'department': departmentName,
+                'status': status,
+                'date': _formatDate(createdAt),
+                'rawStatus': item['status']?.toString() ?? 'new',
+              };
+            }).toList();
+            _isLoading = false;
+          });
+        }
+        return;
+      }
+
+      if (mounted) {
+        setState(() {
+          _hasError = true;
+          _isLoading = false;
+        });
+      }
+    } on SessionExpired {
+      if (mounted) await Api.expireSession(context);
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _hasError = true;
+          _isLoading = false;
+        });
+      }
     }
   }
 
-  List  get _filteredRequests {
+  String _displayStatus(String status) {
+    switch (status) {
+      case 'new':
+        return 'New';
+      case 'in_progress':
+        return 'In Progress';
+      case 'resolved':
+        return 'Resolved';
+      case 'closed':
+        return 'Closed';
+      default:
+        return 'New';
+    }
+  }
+
+  String _formatDate(String iso) {
+    if (iso.isEmpty) return '';
+    try {
+      final dt = DateTime.parse(iso.replaceAll('Z', ''));
+      return '${dt.day}/${dt.month}/${dt.year}';
+    } catch (_) {
+      return iso;
+    }
+  }
+
+  List<Map<String, dynamic>> get _filteredRequests {
     if (_selectedFilter == 1) {
-      // Active: Not Resolved, Not Closed
-      return _allRequests
-          .where((req) => req['status'] != 'Resolved' && req['status'] != 'Closed')
-          .toList();
+      return _allRequests.where((req) => req['rawStatus'] != 'resolved' && req['rawStatus'] != 'closed').toList();
     } else if (_selectedFilter == 2) {
-      // Completed: Resolved, Closed
-      return _allRequests
-          .where((req) => req['status'] == 'Resolved' || req['status'] == 'Closed')
-          .toList();
+      return _allRequests.where((req) => req['rawStatus'] == 'resolved' || req['rawStatus'] == 'closed').toList();
     }
     return _allRequests;
   }
@@ -203,7 +224,7 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
   Widget _buildRequestCard(Map<String, dynamic> request) {
     return InkWell(
       onTap: () {
-        // Navigate to S06 - Request Details
+        Navigator.pushNamed(context, '/request_details', arguments: request['id'].toString());
       },
       borderRadius: BorderRadius.circular(20),
       child: Container(

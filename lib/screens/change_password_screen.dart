@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:university_services/core/api.dart';
+import 'package:university_services/core/helpers.dart';
 
 class ChangePasswordScreen extends StatefulWidget {
   const ChangePasswordScreen({Key? key}) : super(key: key);
@@ -19,14 +21,20 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
 
   bool _isSaving = false;
   String? _errorMessage;
+  Map<String, String> _fieldErrors = {};
 
   @override
   void initState() {
     super.initState();
-    // Track changes to determine unsaved state
-    _currentPasswordController.addListener(() => setState(() {}));
-    _newPasswordController.addListener(() => setState(() {}));
-    _confirmPasswordController.addListener(() => setState(() {}));
+    _currentPasswordController.addListener(_clearFieldErrors);
+    _newPasswordController.addListener(_clearFieldErrors);
+    _confirmPasswordController.addListener(_clearFieldErrors);
+  }
+
+  void _clearFieldErrors() {
+    if (_fieldErrors.isNotEmpty) {
+      setState(() => _fieldErrors = {});
+    }
   }
 
   @override
@@ -45,35 +53,63 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   Future<void> _handleUpdate() async {
     setState(() {
       _errorMessage = null;
+      _fieldErrors = {};
     });
 
-    if (!_formKey.currentState!.validate()) {
-      return;
-    }
+    if (!_formKey.currentState!.validate()) return;
 
-    setState(() {
-      _isSaving = true;
-    });
+    setState(() => _isSaving = true);
 
-    // Simulate API Call
-    await Future.delayed(const Duration(seconds: 2));
+    try {
+      final response = await Api.put(
+        '/user/password',
+        body: {
+          'current_password': _currentPasswordController.text,
+          'password': _newPasswordController.text,
+          'password_confirmation': _confirmPasswordController.text,
+        },
+      );
+      if (!mounted) return;
+      if (await Api.handleUnauthorized(context, response)) return;
 
-    // Mock Backend Rejection: incorrect current password
-    bool isCurrentPasswordWrong = false; // Toggle to true to simulate
+      if (response.statusCode == 204) {
+        await Api.clearToken();
+        if (!mounted) return;
+        setState(() => _isSaving = false);
+        _showSuccessDialog();
+        return;
+      }
 
-    if (isCurrentPasswordWrong) {
+      final code = Api.errorCode(response);
+      if (response.statusCode == 422) {
+        setState(() {
+          _fieldErrors = fieldErrors(Api.decode(response));
+          _isSaving = false;
+        });
+        return;
+      }
+
       setState(() {
+        if (response.statusCode == 429) {
+          final seconds = Api.retryAfterSeconds(response);
+          _errorMessage = seconds == null
+              ? messageForCode(code)
+              : 'محاولات كثيرة، يرجى الانتظار $seconds ثانية.';
+        } else if (response.statusCode == 500) {
+          _errorMessage = 'حدث خطأ في الخادم، حاول لاحقاً.';
+        } else {
+          _errorMessage = messageForCode(code, fallback: Api.decode(response)['message']?.toString());
+        }
         _isSaving = false;
-        _errorMessage = 'كلمة المرور الحالية غير صحيحة. يرجى المحاولة مرة أخرى.';
       });
-      return;
-    }
-
-    if (mounted) {
+    } on SessionExpired {
+      if (mounted) await Api.expireSession(context);
+    } catch (_) {
+      if (!mounted) return;
       setState(() {
+        _errorMessage = 'فشل الاتصال بالخادم. يرجى المحاولة مرة أخرى.';
         _isSaving = false;
       });
-      _showSuccessDialog();
     }
   }
 
@@ -148,9 +184,11 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                       color: Colors.transparent,
                       child: InkWell(
                         borderRadius: BorderRadius.circular(14),
-                        onTap: () {
-                          Navigator.pop(context); // Close dialog
-                          Navigator.pop(context); // Return to Profile S10
+                        onTap: () async {
+                          Navigator.pop(context);
+                          await Api.clearToken();
+                          if (!context.mounted) return;
+                          Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
                         },
                         child: const Center(
                           child: Text(
@@ -416,6 +454,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                           borderRadius: BorderRadius.circular(14),
                           borderSide: const BorderSide(color: Color(0xFFDC2626), width: 2),
                         ),
+                        errorText: _fieldErrors['current_password'],
                       ),
                       validator: (value) {
                         if (value == null || value.isEmpty) {
@@ -477,16 +516,11 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                           borderRadius: BorderRadius.circular(14),
                           borderSide: const BorderSide(color: Color(0xFFDC2626), width: 2),
                         ),
+                        errorText: _fieldErrors['password'],
                       ),
                       validator: (value) {
                         if (value == null || value.isEmpty) {
                           return 'الرجاء إدخال كلمة المرور الجديدة';
-                        }
-                        if (value.length < 8) {
-                          return 'كلمة المرور يجب أن لا تقل عن 8 أحرف';
-                        }
-                        if (value == _currentPasswordController.text) {
-                          return 'كلمة المرور الجديدة يجب أن تختلف عن الحالية';
                         }
                         return null;
                       },
@@ -557,6 +591,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                           borderRadius: BorderRadius.circular(14),
                           borderSide: const BorderSide(color: Color(0xFFDC2626), width: 2),
                         ),
+                        errorText: _fieldErrors['password_confirmation'],
                       ),
                       validator: (value) {
                         if (value == null || value.isEmpty) {

@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:http/http.dart' as http;
-import 'dart:convert';
+import '../core/api.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({Key? key}) : super(key: key);
@@ -11,8 +9,6 @@ class SplashScreen extends StatefulWidget {
 }
 
 class _SplashScreenState extends State<SplashScreen> {
-  final _secureStorage = const FlutterSecureStorage();
-
   @override
   void initState() {
     super.initState();
@@ -23,47 +19,30 @@ class _SplashScreenState extends State<SplashScreen> {
     // Wait a brief moment for the splash screen presentation (e.g., 1.5 seconds)
     await Future.delayed(const Duration(milliseconds: 1500));
 
+    final token = await Api.readToken();
+    if (!mounted) return;
+
+    if (token == null) {
+      Navigator.pushReplacementNamed(context, '/login');
+      return;
+    }
+
     try {
-      // Read stored Sanctum token
-      final token = await _secureStorage.read(key: 'auth_token');
+      final response = await Api.get('/user');
 
-      if (token == null) {
-        // No token found, navigate to login
-        if (mounted) {
-          Navigator.pushReplacementNamed(context, '/login');
-        }
-        return;
+      if (!mounted) return;
+      if (response.statusCode == 200) {
+        Navigator.pushReplacementNamed(context, '/home');
+      } else if (response.statusCode == 401) {
+        await Api.expireSession(context);
+      } else {
+        Navigator.pushReplacementNamed(context, '/home');
       }
-
-      // Verify token with Laravel backend API GET /user
-      // - Android Emulator: 'http://10.0.2.2:8000/api/user'
-      // - iOS Simulator / Desktop / Localhost: 'http://127.0.0.1:8000/api/user'
-      final url = Uri.parse('http://127.0.0.1:8000/api/user');
-      
-      final response = await http.get(
-        url,
-        headers: {
-          'Content-Type': 'application/json',
-          'Accept': 'application/json',
-          'Authorization': 'Bearer $token',
-        },
-      );
-
+    } on SessionExpired {
+      if (mounted) await Api.expireSession(context);
+    } catch (_) {
       if (mounted) {
-        if (response.statusCode == 200) {
-          // Token is valid, proceed to Home
-          Navigator.pushReplacementNamed(context, '/home');
-        } else {
-          // Token is invalid or expired, clear it and go to login
-          await _secureStorage.delete(key: 'auth_token');
-          Navigator.pushReplacementNamed(context, '/login');
-        }
-      }
-    } catch (e) {
-      // If network fails or server is offline, fallback to login screen or handle gracefully
-      if (mounted) {
-        await _secureStorage.delete(key: 'auth_token');
-        Navigator.pushReplacementNamed(context, '/login');
+        Navigator.pushReplacementNamed(context, '/home');
       }
     }
   }

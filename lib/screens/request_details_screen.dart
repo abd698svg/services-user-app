@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../core/api.dart';
 
 class RequestDetailsScreen extends StatefulWidget {
   const RequestDetailsScreen({Key? key}) : super(key: key);
@@ -11,52 +12,21 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
   bool _isLoading = true;
   bool _hasError = false;
 
-  // Mock Request Data
-  final Map<String, dynamic> requestData = {
-    'id': '1024',
-    'title': 'مشكلة في الاتصال بشبكة الواي فاي في مبنى كلية الهندسة',
-    'description': 'لا يمكنني الاتصال بشبكة الواي فاي الخاصة بالجامعة منذ صباح اليوم. حاولت إعادة تشغيل الجهاز وإعادة الاتصال لكن دون جدوى. الجهاز يعمل بشكل طبيعي على شبكات أخرى.',
-    'location': 'مبنى كلية الهندسة - الطابق الثاني - مختبر 204',
-    'date': '24 أكتوبر 2023, 10:30 صباحاً',
-    'type': 'مشكلة تقنية',
-    'category': 'الشبكات والاتصال',
-    'suggested_department': 'IT Support',
-    'current_department': 'IT Support',
-    'status': 'In Progress',
+  Map<String, dynamic> requestData = {
+    'id': '',
+    'title': '',
+    'description': '',
+    'location': '',
+    'date': '',
+    'type': '',
+    'category': '',
+    'suggested_department': '',
+    'current_department': '',
+    'status': 'New',
     'priority': 'Medium',
-    'last_updated': '24 أكتوبر 2023, 11:45 صباحاً',
-    'attachment': 'صورة_الشاشة.jpg',
-    'timeline': [
-      {
-        'title': 'تم استلام الطلب',
-        'detail': 'تم تسجيل طلبك بنجاح في النظام.',
-        'date': '24 أكتوبر 2023, 10:30 ص',
-        'is_latest': false,
-        'is_redirect': false,
-      },
-      {
-        'title': 'قيد المراجعة',
-        'detail': 'يقوم فريق الدعم الفني بمراجعة الطلب.',
-        'date': '24 أكتوبر 2023, 10:45 ص',
-        'is_latest': false,
-        'is_redirect': false,
-      },
-      {
-        'title': 'تم التحويل',
-        'detail': 'من القسم: الدعم الفني العام ← إلى القسم: شبكات الحاسوب',
-        'date': '24 أكتوبر 2023, 11:00 ص',
-        'is_latest': false,
-        'is_redirect': true,
-        'reason': 'الطلب يتطلب تدخل متخصص شبكات.',
-      },
-      {
-        'title': 'قيد التنفيذ',
-        'detail': 'جاري العمل على حل المشكلة من قبل الفريق المختص.',
-        'date': '24 أكتوبر 2023, 11:45 ص',
-        'is_latest': true,
-        'is_redirect': false,
-      },
-    ],
+    'last_updated': '',
+    'attachment': null,
+    'timeline': <Map<String, dynamic>>[],
   };
 
   @override
@@ -71,15 +41,75 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
       _hasError = false;
     });
 
-    // Simulate API Call
-    await Future.delayed(const Duration(seconds: 2));
+    try {
+      final id = ModalRoute.of(context)?.settings.arguments ?? '';
+      final response = await Api.get('/requests/$id');
 
-    if (mounted) {
-      setState(() {
-        _isLoading = false;
-        // Uncomment to test error state (e.g., 403 Forbidden)
-        // _hasError = true; 
-      });
+      if (!mounted) return;
+      if (await Api.handleUnauthorized(context, response)) return;
+
+      if (response.statusCode == 200) {
+        final data = Api.decode(response);
+        final item = (data['request'] as Map<String, dynamic>?) ?? {};
+        final department = (item['department'] as Map<String, dynamic>?) ?? {};
+        final nameObj = (department['name'] as Map<String, dynamic>?) ?? {'ar': 'القسم'};
+        final suggested = (item['suggested_department'] as Map<String, dynamic>?) ?? {};
+        final suggestedName = ((suggested['name'] as Map<String, dynamic>?) ?? {'ar': '—'})['ar'] ?? '—';
+
+        if (mounted) {
+          setState(() {
+            requestData = {
+              'id': item['id'] ?? '',
+              'title': item['title'] ?? '',
+              'description': item['description'] ?? '',
+              'location': item['location'] ?? '',
+              'date': item['created_at'] ?? '',
+              'type': item['type'] ?? 'غير مصنف',
+              'category': item['category'] ?? 'غير مصنف',
+              'suggested_department': suggestedName,
+              'current_department': nameObj['ar'] ?? 'القسم',
+              'status': _statusLabel(item['status']?.toString() ?? 'new'),
+              'priority': item['priority'] ?? 'medium',
+              'last_updated': item['updated_at'] ?? '',
+              'attachment': item['attachment'] ?? null,
+              'timeline': List<Map<String, dynamic>>.from((item['timeline'] as List? ?? []).map((event) => Map<String, dynamic>.from(event))),
+            };
+            _isLoading = false;
+          });
+        }
+        return;
+      }
+
+      if (mounted) {
+        setState(() {
+          _hasError = true;
+          _isLoading = false;
+        });
+      }
+    } on SessionExpired {
+      if (mounted) await Api.expireSession(context);
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _hasError = true;
+          _isLoading = false;
+        });
+      }
+    }
+  }
+
+  String _statusLabel(String status) {
+    switch (status) {
+      case 'new':
+        return 'New';
+      case 'in_progress':
+        return 'In Progress';
+      case 'resolved':
+        return 'Resolved';
+      case 'closed':
+        return 'Closed';
+      default:
+        return 'New';
     }
   }
 

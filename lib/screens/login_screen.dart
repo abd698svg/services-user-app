@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
-import 'dart:convert';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:university_services/core/api.dart';
+import 'package:university_services/core/helpers.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({Key? key}) : super(key: key);
@@ -14,13 +13,11 @@ class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
-  
+
   bool _obscurePassword = true;
   bool _isLoading = false;
   String? _errorMessage;
-
-  // Secure storage instance for Laravel Sanctum token
-  final _secureStorage = const FlutterSecureStorage();
+  Map<String, String> _fieldErrors = {};
 
   @override
   void dispose() {
@@ -32,6 +29,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _handleLogin() async {
     setState(() {
       _errorMessage = null;
+      _fieldErrors = {};
     });
 
     if (!_formKey.currentState!.validate()) {
@@ -46,56 +44,65 @@ class _LoginScreenState extends State<LoginScreen> {
     });
 
     try {
-      // Adjust URL based on your local backend environment:
-      // - Android Emulator: 'http://10.0.2.2:8000/api/login'
-      // - iOS Simulator / Desktop / Localhost: 'http://127.0.0.1:8000/api/login'
-      final url = Uri.parse('http://127.0.0.1:8000/api/login');
-      
-      final response = await http.post(
-        url,
-        headers: {
-          'Content-Type': 'application/json',
-          'Accept': 'application/json',
-        },
-        body: jsonEncode({
+      final response = await Api.post(
+        '/login',
+        body: {
           'email': email,
           'password': password,
-        }),
+        },
+        auth: false,
       );
 
-      final data = jsonDecode(response.body);
+      if (!mounted) return;
 
       if (response.statusCode == 200) {
-        // Assuming Laravel returns {'token': 'your_sanctum_token'} or {'access_token': '...'}
-        final token = data['token'] ?? data['access_token'];
-        
-        if (token != null) {
-          // Save token securely
-          await _secureStorage.write(key: 'auth_token', value: token);
+        final data = Api.decode(response);
+        final token = data['token'];
+        if (token is String && token.isNotEmpty) {
+          await Api.saveToken(token);
         }
 
-        if (mounted) {
-          setState(() {
-            _isLoading = false;
-          });
-          // Navigate to Home screen and remove login from stack
-          Navigator.pushReplacementNamed(context, '/home');
-        }
-      } else if (response.statusCode == 422 || response.statusCode == 401) {
-        // Validation errors or invalid credentials from Laravel
+        if (!mounted) return;
         setState(() {
-          _errorMessage = data['message'] as String? ?? 'البريد الإلكتروني أو كلمة المرور غير صحيحة.';
+          _isLoading = false;
+        });
+        Navigator.pushReplacementNamed(context, '/home');
+        return;
+      }
+
+      final code = Api.errorCode(response);
+
+      if (response.statusCode == 401) {
+        setState(() {
+          _errorMessage = messageForCode(code);
+          _isLoading = false;
+        });
+      } else if (response.statusCode == 422) {
+        setState(() {
+          _fieldErrors = fieldErrors(Api.decode(response));
+          _errorMessage = null;
+          _isLoading = false;
+        });
+      } else if (response.statusCode == 429) {
+        final seconds = Api.retryAfterSeconds(response);
+        setState(() {
+          _errorMessage = seconds != null
+              ? 'تم تجاوز عدد المحاولات. حاول مرة أخرى بعد $seconds ثانية.'
+              : messageForCode(code);
           _isLoading = false;
         });
       } else {
         setState(() {
-          _errorMessage = 'حدث خطأ في الاتصال بالخادم. يرجى المحاولة لاحقاً.';
+          _errorMessage = response.statusCode == 500
+              ? messageForCode(code)
+              : 'تعذر الاتصال بالخادم. حاول لاحقاً.';
           _isLoading = false;
         });
       }
-    } catch (e) {
+    } catch (_) {
+      if (!mounted) return;
       setState(() {
-        _errorMessage = 'تعذر الاتصال بالخادم المحلي. تحقق من تشغيل خادم Laravel.';
+        _errorMessage = 'تعذر الاتصال بالخادم. تأكد من أن الخادم يعمل.';
         _isLoading = false;
       });
     } finally {
@@ -185,6 +192,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                       decoration: InputDecoration(
                         labelText: 'البريد الإلكتروني',
+                        errorText: _fieldErrors['email'],
                         prefixIcon: const Icon(Icons.email_outlined, color: Color(0xFF78716C), size: 20),
                         filled: true,
                         fillColor: Colors.white,
@@ -202,6 +210,11 @@ class _LoginScreenState extends State<LoginScreen> {
                           borderSide: const BorderSide(color: Color(0xFFF97316), width: 2),
                         ),
                       ),
+                      onChanged: (_) {
+                        if (_fieldErrors.containsKey('email')) {
+                          setState(() => _fieldErrors.remove('email'));
+                        }
+                      },
                       validator: (value) {
                         if (value == null || value.trim().isEmpty) {
                           return 'الرجاء إدخال البريد الإلكتروني';
@@ -223,6 +236,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                       decoration: InputDecoration(
                         labelText: 'كلمة المرور',
+                        errorText: _fieldErrors['password'],
                         prefixIcon: const Icon(Icons.lock_outline, color: Color(0xFF78716C), size: 20),
                         suffixIcon: IconButton(
                           icon: Icon(
@@ -252,6 +266,11 @@ class _LoginScreenState extends State<LoginScreen> {
                           borderSide: const BorderSide(color: Color(0xFFF97316), width: 2),
                         ),
                       ),
+                      onChanged: (_) {
+                        if (_fieldErrors.containsKey('password')) {
+                          setState(() => _fieldErrors.remove('password'));
+                        }
+                      },
                       validator: (value) {
                         if (value == null || value.isEmpty) {
                           return 'الرجاء إدخال كلمة المرور';

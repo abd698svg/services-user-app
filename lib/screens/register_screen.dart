@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
-import 'dart:convert';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:university_services/core/api.dart';
+import 'package:university_services/core/helpers.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({Key? key}) : super(key: key);
@@ -22,9 +21,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   bool _obscureConfirmPassword = true;
   bool _isLoading = false;
   String? _errorMessage;
-
-  // Secure storage instance for Laravel Sanctum token
-  final _secureStorage = const FlutterSecureStorage();
+  Map<String, String> _fieldErrors = {};
 
   @override
   void dispose() {
@@ -39,13 +36,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
   Future<void> _handleRegister() async {
     setState(() {
       _errorMessage = null;
+      _fieldErrors = {};
     });
 
     if (!_formKey.currentState!.validate()) {
       return;
     }
 
-    final name = _nameController.text.trim();
+    final fullName = _nameController.text.trim();
     final studentId = _studentIdController.text.trim();
     final email = _emailController.text.trim();
     final password = _passwordController.text;
@@ -56,69 +54,63 @@ class _RegisterScreenState extends State<RegisterScreen> {
     });
 
     try {
-      // Adjust URL based on your local backend environment:
-      // - Android Emulator: 'http://10.0.2.2:8000/api/register'
-      // - iOS Simulator / Desktop / Localhost: 'http://127.0.0.1:8000/api/register'
-      final url = Uri.parse('http://127.0.0.1:8000/api/register');
-
-      final response = await http.post(
-        url,
-        headers: {
-          'Content-Type': 'application/json',
-          'Accept': 'application/json',
-        },
-        body: jsonEncode({
-          'name': name,
+      final response = await Api.post(
+        '/register',
+        body: {
+          'full_name': fullName,
           'student_id': studentId,
           'email': email,
           'password': password,
           'password_confirmation': passwordConfirmation,
-        }),
+        },
+        auth: false,
       );
 
-      final data = jsonDecode(response.body);
+      if (!mounted) return;
 
       if (response.statusCode == 200 || response.statusCode == 201) {
-        // Retrieve token if backend returns it upon registration
-        final token = data['token'] ?? data['access_token'];
-
-        if (token != null) {
-          await _secureStorage.write(key: 'auth_token', value: token);
+        final data = Api.decode(response);
+        final token = data['token'];
+        if (token is String && token.isNotEmpty) {
+          await Api.saveToken(token);
         }
 
-        if (mounted) {
-          setState(() {
-            _isLoading = false;
-          });
-          // Navigate to Home screen and clear navigation stack
-          Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false);
-        }
-      } else if (response.statusCode == 422) {
-        // Laravel validation errors parsing
-        String errorMsg = 'يرجى التحقق من المدخلات والمحاولة مرة أخرى.';
-        if (data['errors'] != null) {
-          final errors = data['errors'] as Map<String, dynamic>;
-          final firstErrorList = errors.values.first;
-          if (firstErrorList is List && firstErrorList.isNotEmpty) {
-            errorMsg = firstErrorList.first.toString();
-          }
-        } else if (data['message'] != null) {
-          errorMsg = data['message'];
-        }
-
+        if (!mounted) return;
         setState(() {
-          _errorMessage = errorMsg;
+          _isLoading = false;
+        });
+        Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false);
+        return;
+      }
+
+      final code = Api.errorCode(response);
+
+      if (response.statusCode == 422) {
+        setState(() {
+          _fieldErrors = fieldErrors(Api.decode(response));
+          _errorMessage = null;
+          _isLoading = false;
+        });
+      } else if (response.statusCode == 429) {
+        final seconds = Api.retryAfterSeconds(response);
+        setState(() {
+          _errorMessage = seconds != null
+              ? 'تم تجاوز عدد المحاولات. حاول مرة أخرى بعد $seconds ثانية.'
+              : messageForCode(code);
           _isLoading = false;
         });
       } else {
         setState(() {
-          _errorMessage = data['message'] ?? 'حدث خطأ أثناء إنشاء الحساب. حاول مرة أخرى.';
+          _errorMessage = response.statusCode == 500
+              ? messageForCode(code)
+              : 'تعذر الاتصال بالخادم. حاول لاحقاً.';
           _isLoading = false;
         });
       }
-    } catch (e) {
+    } catch (_) {
+      if (!mounted) return;
       setState(() {
-        _errorMessage = 'تعذر الاتصال بالخادم المحلي. تحقق من تشغيل خادم Laravel.';
+        _errorMessage = 'تعذر الاتصال بالخادم. تأكد من أن الخادم يعمل.';
         _isLoading = false;
       });
     } finally {
@@ -198,6 +190,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     ),
                     decoration: InputDecoration(
                       labelText: 'الاسم الكامل',
+                      errorText: _fieldErrors['full_name'],
                       prefixIcon: const Icon(Icons.person_outline, color: Color(0xFF78716C), size: 20),
                       filled: true,
                       fillColor: Colors.white,
@@ -215,6 +208,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         borderSide: const BorderSide(color: Color(0xFFF97316), width: 2),
                       ),
                     ),
+                    onChanged: (_) {
+                      if (_fieldErrors.containsKey('full_name')) {
+                        setState(() => _fieldErrors.remove('full_name'));
+                      }
+                    },
                     validator: (value) {
                       if (value == null || value.trim().isEmpty) {
                         return 'الرجاء إدخال الاسم الكامل';
@@ -236,6 +234,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     ),
                     decoration: InputDecoration(
                       labelText: 'الرقم الجامعي',
+                      errorText: _fieldErrors['student_id'],
                       prefixIcon: const Icon(Icons.badge_outlined, color: Color(0xFF78716C), size: 20),
                       filled: true,
                       fillColor: Colors.white,
@@ -253,6 +252,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         borderSide: const BorderSide(color: Color(0xFFF97316), width: 2),
                       ),
                     ),
+                    onChanged: (_) {
+                      if (_fieldErrors.containsKey('student_id')) {
+                        setState(() => _fieldErrors.remove('student_id'));
+                      }
+                    },
                     validator: (value) {
                       if (value == null || value.trim().isEmpty) {
                         return 'الرجاء إدخال الرقم الجامعي';
@@ -274,6 +278,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     ),
                     decoration: InputDecoration(
                       labelText: 'البريد الإلكتروني',
+                      errorText: _fieldErrors['email'],
                       prefixIcon: const Icon(Icons.email_outlined, color: Color(0xFF78716C), size: 20),
                       filled: true,
                       fillColor: Colors.white,
@@ -291,12 +296,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         borderSide: const BorderSide(color: Color(0xFFF97316), width: 2),
                       ),
                     ),
+                    onChanged: (_) {
+                      if (_fieldErrors.containsKey('email')) {
+                        setState(() => _fieldErrors.remove('email'));
+                      }
+                    },
                     validator: (value) {
                       if (value == null || value.trim().isEmpty) {
                         return 'الرجاء إدخال البريد الإلكتروني';
-                      }
-                      if (!value.contains('@')) {
-                        return 'البريد الإلكتروني غير صالح';
                       }
                       return null;
                     },
@@ -315,6 +322,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     ),
                     decoration: InputDecoration(
                       labelText: 'كلمة المرور',
+                      errorText: _fieldErrors['password'],
                       prefixIcon: const Icon(Icons.lock_outline, color: Color(0xFF78716C), size: 20),
                       suffixIcon: IconButton(
                         icon: Icon(
@@ -344,9 +352,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         borderSide: const BorderSide(color: Color(0xFFF97316), width: 2),
                       ),
                     ),
+                    onChanged: (_) {
+                      if (_fieldErrors.containsKey('password')) {
+                        setState(() => _fieldErrors.remove('password'));
+                      }
+                    },
                     validator: (value) {
-                      if (value == null || value.length < 8) {
-                        return 'كلمة المرور يجب أن تكون 8 أحرف على الأقل';
+                      if (value == null || value.isEmpty) {
+                        return 'الرجاء إدخال كلمة المرور';
                       }
                       return null;
                     },
@@ -394,6 +407,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         borderSide: const BorderSide(color: Color(0xFFF97316), width: 2),
                       ),
                     ),
+                    onChanged: (_) {
+                      if (_fieldErrors.containsKey('password')) {
+                        setState(() => _fieldErrors.remove('password'));
+                      }
+                    },
                     validator: (value) {
                       if (value != _passwordController.text) {
                         return 'كلمتا المرور غير متطابقتين';

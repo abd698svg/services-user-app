@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:university_services/core/api.dart';
+import 'package:university_services/core/helpers.dart';
 
 class EditProfileScreen extends StatefulWidget {
   const EditProfileScreen({Key? key}) : super(key: key);
@@ -9,23 +11,65 @@ class EditProfileScreen extends StatefulWidget {
 
 class _EditProfileScreenState extends State<EditProfileScreen> {
   final _formKey = GlobalKey<FormState>();
-  
-  // Mock Initial Data
-  final String _initialName = 'أحمد محمد';
-  final String _studentId = '20231234';
-  final String _email = 'student@ypu.edu.sy';
+
+  String _initialName = '';
+  String _studentId = '';
+  String _email = '';
 
   late TextEditingController _nameController;
-  
+
   bool _isSaving = false;
   String? _errorMessage;
+  Map<String, String> _fieldErrors = {};
 
   @override
   void initState() {
     super.initState();
     _nameController = TextEditingController(text: _initialName);
-    // Listen to changes to update the UI for the unsaved changes indicator if needed
-    _nameController.addListener(() => setState(() {}));
+    _nameController.addListener(() {
+      if (_fieldErrors.containsKey('full_name')) {
+        setState(() {
+          _fieldErrors = {..._fieldErrors}..remove('full_name');
+        });
+      }
+    });
+    _loadUser();
+  }
+
+  Future<void> _loadUser() async {
+    try {
+      final response = await Api.get('/user');
+      if (!mounted) return;
+      if (await Api.handleUnauthorized(context, response)) return;
+
+      if (response.statusCode == 200) {
+        final data = Api.decode(response);
+        final user = data['user'] is Map
+            ? Map<String, dynamic>.from(data['user'] as Map)
+            : <String, dynamic>{};
+        final name = user['full_name']?.toString() ?? '';
+        setState(() {
+          _initialName = name;
+          _studentId = user['student_id']?.toString() ?? '';
+          _email = user['email']?.toString() ?? '';
+          _nameController.text = name;
+        });
+      } else {
+        final code = Api.errorCode(response);
+        setState(() {
+          _errorMessage = code == '429'
+              ? 'محاولات كثيرة، يرجى الانتظار ${Api.retryAfterSeconds(response) ?? 0} ثانية.'
+              : messageForCode(code, fallback: Api.decode(response)['message']?.toString());
+        });
+      }
+    } on SessionExpired {
+      if (mounted) await Api.expireSession(context);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = 'فشل الاتصال بالخادم. يرجى المحاولة مرة أخرى.';
+      });
+    }
   }
 
   @override
@@ -39,6 +83,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   Future<void> _handleSave() async {
     setState(() {
       _errorMessage = null;
+      _fieldErrors = {};
     });
 
     if (!_formKey.currentState!.validate()) {
@@ -49,32 +94,59 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       _isSaving = true;
     });
 
-    // Simulate API Call
-    await Future.delayed(const Duration(seconds: 2));
-
-    // Mock Network Error (Toggle for demonstration)
-    bool isNetworkError = false; 
-
-    if (isNetworkError) {
-      setState(() {
-        _isSaving = false;
-        _errorMessage = 'فشل الاتصال بالخادم. يرجى التحقق من اتصالك بالإنترنت والمحاولة مرة أخرى.';
-      });
-      return;
-    }
-
-    if (mounted) {
-      setState(() {
-        _isSaving = false;
-      });
-      // Return to Profile (S10) with success
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('تم تحديث الاسم بنجاح'),
-          backgroundColor: Color(0xFF16A34A), // success solid
-        ),
+    try {
+      final response = await Api.patch(
+        '/user',
+        body: {'full_name': _nameController.text.trim()},
       );
-      Navigator.pop(context);
+      if (!mounted) return;
+      if (await Api.handleUnauthorized(context, response)) return;
+
+      if (response.statusCode == 200) {
+        setState(() {
+          _isSaving = false;
+          _initialName = _nameController.text.trim();
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('تم تحديث الاسم بنجاح'),
+            backgroundColor: Color(0xFF16A34A),
+          ),
+        );
+        Navigator.pop(context);
+        return;
+      }
+
+      final code = Api.errorCode(response);
+      if (response.statusCode == 422) {
+        setState(() {
+          _fieldErrors = fieldErrors(Api.decode(response));
+          _isSaving = false;
+        });
+        return;
+      }
+
+      setState(() {
+        if (response.statusCode == 429) {
+          final seconds = Api.retryAfterSeconds(response);
+          _errorMessage = seconds == null
+              ? messageForCode(code)
+              : 'محاولات كثيرة، يرجى الانتظار $seconds ثانية.';
+        } else if (response.statusCode == 500) {
+          _errorMessage = 'حدث خطأ في الخادم، حاول لاحقاً.';
+        } else {
+          _errorMessage = messageForCode(code, fallback: Api.decode(response)['message']?.toString());
+        }
+        _isSaving = false;
+      });
+    } on SessionExpired {
+      if (mounted) await Api.expireSession(context);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = 'فشل الاتصال بالخادم. يرجى المحاولة مرة أخرى.';
+        _isSaving = false;
+      });
     }
   }
 
@@ -303,13 +375,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           borderRadius: BorderRadius.circular(14),
                           borderSide: const BorderSide(color: Color(0xFFDC2626), width: 2),
                         ),
+                        errorText: _fieldErrors['full_name'],
                       ),
                       validator: (value) {
                         if (value == null || value.trim().isEmpty) {
                           return 'الرجاء إدخال الاسم الكامل';
-                        }
-                        if (value.trim().length > 100) {
-                          return 'الاسم طويل جداً. يجب أن لا يتجاوز 100 حرف.';
                         }
                         return null;
                       },

@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:http/http.dart' as http;
-import 'dart:convert';
+import '../core/api.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({Key? key}) : super(key: key);
@@ -11,8 +9,6 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  final _secureStorage = const FlutterSecureStorage();
-  
   bool _isLoading = true;
   String _userName = 'جاري التحميل...';
   String _userEmail = '...';
@@ -25,15 +21,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _fetchUserData();
   }
 
-Future<void> _fetchUserData() async {
+  Future<void> _fetchUserData() async {
     setState(() {
       _isLoading = true;
       _errorMessage = null;
     });
 
     try {
-      final token = await _secureStorage.read(key: 'auth_token');
-
+      final token = await Api.readToken();
       if (token == null) {
         if (mounted) {
           Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
@@ -41,57 +36,30 @@ Future<void> _fetchUserData() async {
         return;
       }
 
-      final url = Uri.parse('http://127.0.0.1:8000/api/user');
-      
-      final response = await http.get(
-        url,
-        headers: {
-          'Content-Type': 'application/json',
-          'Accept': 'application/json',
-          'Authorization': 'Bearer $token',
-        },
-      );
+      final response = await Api.get('/user');
+
+      if (!mounted) return;
+      if (await Api.handleUnauthorized(context, response)) return;
 
       if (response.statusCode == 200) {
-        final decodedData = jsonDecode(response.body);
-        
-        // استخراج بيانات المستخدم بمرونة بغض النظر عن طريقة إرجاعها من Laravel
-        Map<String, dynamic> userData = {};
-        if (decodedData is Map<String, dynamic>) {
-          if (decodedData.containsKey('user') && decodedData['user'] is Map) {
-            userData = Map<String, dynamic>.from(decodedData['user']);
-          } else if (decodedData.containsKey('data') && decodedData['data'] is Map) {
-            userData = Map<String, dynamic>.from(decodedData['data']);
-          } else {
-            userData = decodedData;
-          }
-        }
+        final data = Api.decode(response);
+        final userData = (data['user'] as Map<String, dynamic>?) ?? {};
 
-        if (mounted) {
-          setState(() {
-            // البحث عن الاسم بأكثر من احتمال (name, full_name, username)
-            _userName = userData['name'] ?? 
-                        userData['full_name'] ?? 
-                        userData['username'] ?? 
-                        'مستخدم جامعي';
-                        
-            _userEmail = userData['email'] ?? 'البريد غير متوفر';
-            
-            _studentId = userData['student_id']?.toString() ?? 
-                         userData['id']?.toString() ?? 
-                         'غير متوفر';
-                         
-            _isLoading = false;
-          });
-        }
+        setState(() {
+          _userName = userData['full_name']?.toString() ?? 'مستخدم';
+          _userEmail = userData['email']?.toString() ?? '';
+          _studentId = userData['student_id']?.toString() ?? 'غير متوفر';
+          _isLoading = false;
+        });
       } else {
-        // انتهت صلاحية الجلسة أو التوكن غير صالح
-        await _secureStorage.delete(key: 'auth_token');
-        if (mounted) {
-          Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
-        }
+        setState(() {
+          _errorMessage = 'تعذر الاتصال بالخادم لجلب بيانات الحساب.';
+          _isLoading = false;
+        });
       }
-    } catch (e) {
+    } on SessionExpired {
+      if (mounted) await Api.expireSession(context);
+    } catch (_) {
       if (mounted) {
         setState(() {
           _errorMessage = 'تعذر الاتصال بالخادم لجلب بيانات الحساب.';
@@ -100,31 +68,16 @@ Future<void> _fetchUserData() async {
       }
     }
   }
-  
-  Future<void> _handleLogout() async {
-    // Show loading indicator or dialog if needed
-    try {
-      final token = await _secureStorage.read(key: 'auth_token');
 
-      if (token != null) {
-        final url = Uri.parse('http://127.0.0.1:8000/api/logout');
-        await http.post(
-          url,
-          headers: {
-            'Content-Type': 'application/json',
-            'Accept': 'application/json',
-            'Authorization': 'Bearer $token',
-          },
-        );
-      }
+  Future<void> _handleLogout() async {
+    try {
+      await Api.post('/logout');
     } catch (_) {
       // Ignore network errors on logout and proceed to clear local session
     } finally {
-      // Clear local storage token
-      await _secureStorage.delete(key: 'auth_token');
+      await Api.clearToken();
 
       if (mounted) {
-        // Navigate to login screen and clear all history stack
         Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
       }
     }
