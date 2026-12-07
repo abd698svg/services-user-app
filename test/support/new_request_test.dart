@@ -2,9 +2,9 @@
 // Field order assumed: 0 = title, 1 = description, 2 = location.
 import 'package:flutter_test/flutter_test.dart';
 
-import 'support/fixtures.dart';
-import 'support/harness.dart';
-import 'support/screens.dart';
+import 'fixtures.dart';
+import 'harness.dart';
+import 'screens.dart';
 
 final _uuid = RegExp(
     r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
@@ -58,7 +58,7 @@ void main() {
 
   testWidgets('retrying the SAME payload reuses the key', (tester) async {
     final api = baseApi()
-      ..replaySequence('POST', '/requests', [
+      ..replySequence('POST', '/requests', [
         (_) => jsonResponse(500, errorJson('server_error', 'Oops')),
         (_) => jsonResponse(201, createdRequest()),
       ]);
@@ -73,7 +73,7 @@ void main() {
 
   testWidgets('editing any field after a failure generates a NEW key', (tester) async {
     final api = baseApi()
-      ..replaySequence('POST', '/requests', [
+      ..replySequence('POST', '/requests', [
         (_) => jsonResponse(500, errorJson('server_error', 'Oops')),
         (_) => jsonResponse(201, createdRequest()),
       ]);

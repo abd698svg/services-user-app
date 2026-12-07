@@ -1,5 +1,9 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import '../core/api.dart';
+import '../core/helpers.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({Key? key}) : super(key: key);
@@ -22,24 +26,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _fetchUserData() async {
+    if (!mounted) return;
     setState(() {
       _isLoading = true;
       _errorMessage = null;
     });
 
     try {
-      final token = await Api.readToken();
-      if (token == null) {
-        if (mounted) {
-          Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
-        }
-        return;
-      }
-
-      final response = await Api.get('/user');
-
+      final response = await Api.get('/user').timeout(const Duration(seconds: 10));
       if (!mounted) return;
+
       if (await Api.handleUnauthorized(context, response)) return;
+      if (!mounted) return;
 
       if (response.statusCode == 200) {
         final data = Api.decode(response);
@@ -52,13 +50,43 @@ class _ProfileScreenState extends State<ProfileScreen> {
           _isLoading = false;
         });
       } else {
+        final code = Api.errorCode(response);
+        final data = Api.decode(response);
+        String message;
+
+        if (response.statusCode == 429) {
+          final seconds = Api.retryAfterSeconds(response);
+          message = seconds != null
+              ? 'محاولات كثيرة، يرجى الانتظار $seconds ثانية.'
+              : messageForCode(code);
+        } else {
+          message = messageForCode(code, fallback: data['message']?.toString());
+        }
+
+        setState(() {
+          _errorMessage = message;
+          _isLoading = false;
+        });
+      }
+    } on SessionExpired {
+      if (mounted) {
+        await Api.expireSession(context);
+        if (!mounted) return;
+      }
+    } on SocketException {
+      if (mounted) {
         setState(() {
           _errorMessage = 'تعذر الاتصال بالخادم لجلب بيانات الحساب.';
           _isLoading = false;
         });
       }
-    } on SessionExpired {
-      if (mounted) await Api.expireSession(context);
+    } on TimeoutException {
+      if (mounted) {
+        setState(() {
+          _errorMessage = 'تعذر الاتصال بالخادم لجلب بيانات الحساب.';
+          _isLoading = false;
+        });
+      }
     } catch (_) {
       if (mounted) {
         setState(() {

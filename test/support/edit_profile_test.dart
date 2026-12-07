@@ -2,9 +2,9 @@
 // Assumes the name field is the FIRST TextFormField on the screen.
 import 'package:flutter_test/flutter_test.dart';
 
-import 'support/fixtures.dart';
-import 'support/harness.dart';
-import 'support/screens.dart';
+import 'fixtures.dart';
+import 'harness.dart';
+import 'screens.dart';
 
 Future<void> openScreen(
   WidgetTester tester,

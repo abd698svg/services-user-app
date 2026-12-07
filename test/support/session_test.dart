@@ -2,9 +2,9 @@
 // A 500 or an offline phone must not log the student out.
 import 'package:flutter_test/flutter_test.dart';
 
-import 'support/fixtures.dart';
-import 'support/harness.dart';
-import 'support/screens.dart';
+import 'fixtures.dart';
+import 'harness.dart';
+import 'screens.dart';
 
 /// Splash waits 1.5 s before checking the token.
 Future<RouteLog> openSplash(WidgetTester tester, {String? token = 'tok'}) async {

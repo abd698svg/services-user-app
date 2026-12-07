@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:university_services/core/api.dart';
 import 'package:university_services/core/helpers.dart';
@@ -27,20 +30,23 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     super.initState();
     _nameController = TextEditingController(text: _initialName);
     _nameController.addListener(() {
-      if (_fieldErrors.containsKey('full_name')) {
-        setState(() {
+      if (!mounted) return;
+      setState(() {
+        if (_fieldErrors.containsKey('full_name')) {
           _fieldErrors = {..._fieldErrors}..remove('full_name');
-        });
-      }
+        }
+      });
     });
     _loadUser();
   }
 
   Future<void> _loadUser() async {
+    if (!mounted) return;
     try {
-      final response = await Api.get('/user');
+      final response = await Api.get('/user').timeout(const Duration(seconds: 10));
       if (!mounted) return;
       if (await Api.handleUnauthorized(context, response)) return;
+      if (!mounted) return;
 
       if (response.statusCode == 200) {
         final data = Api.decode(response);
@@ -48,22 +54,43 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             ? Map<String, dynamic>.from(data['user'] as Map)
             : <String, dynamic>{};
         final name = user['full_name']?.toString() ?? '';
+
+        _initialName = name;
+        _nameController.text = name;
+
         setState(() {
-          _initialName = name;
           _studentId = user['student_id']?.toString() ?? '';
           _email = user['email']?.toString() ?? '';
-          _nameController.text = name;
+          _errorMessage = null;
         });
       } else {
         final code = Api.errorCode(response);
         setState(() {
-          _errorMessage = code == '429'
-              ? 'محاولات كثيرة، يرجى الانتظار ${Api.retryAfterSeconds(response) ?? 0} ثانية.'
-              : messageForCode(code, fallback: Api.decode(response)['message']?.toString());
+          if (response.statusCode == 429) {
+            final seconds = Api.retryAfterSeconds(response);
+            _errorMessage = seconds == null
+                ? messageForCode(code)
+                : 'محاولات كثيرة، يرجى الانتظار $seconds ثانية.';
+          } else if (response.statusCode == 500) {
+            _errorMessage = messageForCode(code);
+          } else {
+            _errorMessage = messageForCode(code, fallback: Api.decode(response)['message']?.toString());
+          }
         });
       }
     } on SessionExpired {
-      if (mounted) await Api.expireSession(context);
+      if (!mounted) return;
+      await Api.expireSession(context);
+    } on SocketException {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = 'فشل الاتصال بالخادم. يرجى المحاولة مرة أخرى.';
+      });
+    } on TimeoutException {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = 'فشل الاتصال بالخادم. يرجى المحاولة مرة أخرى.';
+      });
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -81,6 +108,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   bool get _hasUnsavedChanges => _nameController.text.trim() != _initialName;
 
   Future<void> _handleSave() async {
+    if (!mounted) return;
     setState(() {
       _errorMessage = null;
       _fieldErrors = {};
@@ -98,9 +126,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       final response = await Api.patch(
         '/user',
         body: {'full_name': _nameController.text.trim()},
-      );
+      ).timeout(const Duration(seconds: 10));
       if (!mounted) return;
       if (await Api.handleUnauthorized(context, response)) return;
+      if (!mounted) return;
 
       if (response.statusCode == 200) {
         setState(() {
@@ -119,8 +148,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
       final code = Api.errorCode(response);
       if (response.statusCode == 422) {
+        final data = Api.decode(response);
         setState(() {
-          _fieldErrors = fieldErrors(Api.decode(response));
+          _fieldErrors = fieldErrors(data);
+          if (!_fieldErrors.containsKey('full_name')) {
+            _errorMessage = messageForCode(code, fallback: data['message']?.toString());
+          }
           _isSaving = false;
         });
         return;
@@ -133,14 +166,28 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               ? messageForCode(code)
               : 'محاولات كثيرة، يرجى الانتظار $seconds ثانية.';
         } else if (response.statusCode == 500) {
-          _errorMessage = 'حدث خطأ في الخادم، حاول لاحقاً.';
+          _errorMessage = messageForCode(code);
         } else {
           _errorMessage = messageForCode(code, fallback: Api.decode(response)['message']?.toString());
         }
         _isSaving = false;
       });
     } on SessionExpired {
-      if (mounted) await Api.expireSession(context);
+      if (!mounted) return;
+      setState(() => _isSaving = false);
+      await Api.expireSession(context);
+    } on SocketException {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = 'فشل الاتصال بالخادم. يرجى المحاولة مرة أخرى.';
+        _isSaving = false;
+      });
+    } on TimeoutException {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = 'فشل الاتصال بالخادم. يرجى المحاولة مرة أخرى.';
+        _isSaving = false;
+      });
     } catch (_) {
       if (!mounted) return;
       setState(() {

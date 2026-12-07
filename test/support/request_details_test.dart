@@ -2,9 +2,9 @@
 // fields, 401 handling, and "only 401 logs you out".
 import 'package:flutter_test/flutter_test.dart';
 
-import 'support/fixtures.dart';
-import 'support/harness.dart';
-import 'support/screens.dart';
+import 'fixtures.dart';
+import 'harness.dart';
+import 'screens.dart';
 
 /// Opens the details screen for request 123 inside the fake-API zone.
 Future<void> openDetails(
@@ -127,14 +127,17 @@ void main() {
     });
   });
 
-  testWidgets('500 and network failure keep the session', (tester) async {
-    final a = FakeApi()..reply('GET', '/requests/123', 500, errorJson('server_error', 'Oops'));
-    await openDetails(tester, a, (log) async {
+  testWidgets('500 keeps the session', (tester) async {
+    final api = FakeApi()..reply('GET', '/requests/123', 500, errorJson('server_error', 'Oops'));
+    await openDetails(tester, api, (log) async {
       expect(await storedToken(), 'tok');
       expect(log.top, '/under_test');
     });
-    final b = FakeApi()..networkDown('GET', '/requests/123');
-    await openDetails(tester, b, (log) async {
+  });
+
+  testWidgets('network failure keeps the session', (tester) async {
+    final api = FakeApi()..networkDown('GET', '/requests/123');
+    await openDetails(tester, api, (log) async {
       expect(await storedToken(), 'tok');
       expect(log.top, '/under_test');
     });

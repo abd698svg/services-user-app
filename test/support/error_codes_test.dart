@@ -4,9 +4,9 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'support/fixtures.dart';
-import 'support/harness.dart';
-import 'support/screens.dart';
+import 'fixtures.dart';
+import 'harness.dart';
+import 'screens.dart';
 
 const leak = 'SERVER_MESSAGE_MUST_NOT_BE_SHOWN';
 

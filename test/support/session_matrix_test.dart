@@ -4,10 +4,10 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'support/core.dart';
-import 'support/fixtures.dart';
-import 'support/harness.dart';
-import 'support/screens.dart';
+import 'core.dart';
+import 'fixtures.dart';
+import 'harness.dart';
+import 'screens.dart';
 
 class _Case {
   const _Case(this.name, this.build, this.method, this.path, this.ok, {this.args});

@@ -2,9 +2,9 @@
 // Field order assumed: 0 = current, 1 = new, 2 = confirmation.
 import 'package:flutter_test/flutter_test.dart';
 
-import 'support/fixtures.dart';
-import 'support/harness.dart';
-import 'support/screens.dart';
+import 'fixtures.dart';
+import 'harness.dart';
+import 'screens.dart';
 
 Future<void> openScreen(
   WidgetTester tester,

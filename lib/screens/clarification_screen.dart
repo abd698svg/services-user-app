@@ -1,7 +1,7 @@
-import 'dart:convert';
+import 'dart:async';
+import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:http/http.dart' as http;
 import '../core/api.dart';
 import '../core/helpers.dart';
 
@@ -13,7 +13,6 @@ class ClarificationScreen extends StatefulWidget {
 }
 
 class _ClarificationScreenState extends State<ClarificationScreen> {
-  final _secureStorage = const FlutterSecureStorage();
   final List<String> _clarificationOptions = [
     'مشكلة في الأجهزة (Hardware)',
     'مشكلة في البرامج (Software)',
@@ -25,8 +24,9 @@ class _ClarificationScreenState extends State<ClarificationScreen> {
   String? _selectedClarificationOption;
   final TextEditingController _detailsController = TextEditingController();
   List<Map<String, dynamic>> _departments = [];
-  String? _selectedDepartment;
-  bool _isLoading = false;
+  int? _selectedDepartmentId;
+  bool _isLoadingDepartments = true;
+  String? _departmentsError;
 
   @override
   void initState() {
@@ -35,8 +35,14 @@ class _ClarificationScreenState extends State<ClarificationScreen> {
   }
 
   Future<void> _loadDepartments() async {
+    if (!mounted) return;
+    setState(() {
+      _isLoadingDepartments = true;
+      _departmentsError = null;
+    });
+
     try {
-      final response = await Api.get('/departments');
+      final response = await Api.get('/departments').timeout(const Duration(seconds: 10));
 
       if (!mounted) return;
       if (await Api.handleUnauthorized(context, response)) return;
@@ -44,22 +50,78 @@ class _ClarificationScreenState extends State<ClarificationScreen> {
       if (response.statusCode == 200) {
         final data = Api.decode(response);
         final items = (data['data'] as List?) ?? const [];
-        if (mounted) {
-          setState(() {
-            _departments = items.map<Map<String, dynamic>>((item) => {
+        setState(() {
+          _departments = items
+              .where((item) => item['id'] is int)
+              .map<Map<String, dynamic>>((item) {
+            final slug = item['slug']?.toString();
+            final serverDesc = item['description'];
+            final description = (serverDesc is String && serverDesc.isNotEmpty)
+                ? serverDesc
+                : _descriptionFallbackForSlug(slug);
+
+            return {
               'id': item['id'],
               'name': localized(item['name'], fallback: 'القسم'),
-              'slug': item['slug'] ?? '',
-              'description': item['description'],
-              'icon': _departmentIconForSlug(item['slug']),
-            }).toList();
-          });
+              'slug': slug ?? '',
+              'description': description,
+              'icon': _departmentIconForSlug(slug),
+            };
+          }).toList();
+          _isLoadingDepartments = false;
+        });
+      } else {
+        final code = Api.errorCode(response);
+        String errorMsg;
+        if (response.statusCode == 429) {
+          final seconds = Api.retryAfterSeconds(response);
+          errorMsg = seconds != null
+              ? 'محاولات كثيرة، يرجى الانتظار $seconds ثانية.'
+              : messageForCode(code);
+        } else {
+          errorMsg = messageForCode(code, fallback: Api.decode(response)['message']?.toString());
         }
+        setState(() {
+          _isLoadingDepartments = false;
+          _departmentsError = errorMsg;
+        });
       }
     } on SessionExpired {
       if (mounted) await Api.expireSession(context);
+    } on SocketException {
+      if (mounted) {
+        setState(() {
+          _isLoadingDepartments = false;
+          _departmentsError = 'تعذر تحميل قائمة الأقسام.';
+        });
+      }
+    } on TimeoutException {
+      if (mounted) {
+        setState(() {
+          _isLoadingDepartments = false;
+          _departmentsError = 'تعذر تحميل قائمة الأقسام.';
+        });
+      }
     } catch (_) {
-      // ignore, UI still works with empty departments.
+      if (mounted) {
+        setState(() {
+          _isLoadingDepartments = false;
+          _departmentsError = 'تعذر تحميل قائمة الأقسام.';
+        });
+      }
+    }
+  }
+
+  String _descriptionFallbackForSlug(String? slug) {
+    switch (slug) {
+      case 'it_support':
+        return 'الدعم الفني، مشاكل الشبكة، والصيانة التقنية.';
+      case 'maintenance_facilities':
+        return 'صيانة المرافق، الأعطال الكهربائية، والنظافة.';
+      case 'student_affairs':
+        return 'الاستفسارات الأكاديمية، وثائق التخرج، وشؤون الطلاب.';
+      default:
+        return '';
     }
   }
 
@@ -82,23 +144,21 @@ class _ClarificationScreenState extends State<ClarificationScreen> {
     super.dispose();
   }
 
-  Future<void> _handleContinue() async {
-    if (_isClarificationState && _selectedClarificationOption == null) {
+  void _handleContinue() {
+    if (_isClarificationState) {
+      if (_selectedClarificationOption != null) {
+        setState(() => _isClarificationState = false);
+      }
       return;
     }
-    if (!_isClarificationState && _selectedDepartment == null) {
-      return;
-    }
 
-    setState(() {
-      _isLoading = true;
-    });
-
-    await Future.delayed(const Duration(milliseconds: 300));
-
-    if (mounted) {
-      setState(() {
-        _isLoading = false;
+    if (_selectedDepartmentId != null) {
+      // TODO(ai): when the AI flow exists, use this selection to continue the request submission (contract §9).
+      final dept = _departments.firstWhere((d) => d['id'] == _selectedDepartmentId);
+      Navigator.pop(context, {
+        'department_id': dept['id'],
+        'slug': dept['slug'],
+        'name': dept['name'],
       });
     }
   }
@@ -129,21 +189,22 @@ class _ClarificationScreenState extends State<ClarificationScreen> {
           centerTitle: true,
           actions: [
             // Demo toggle - remove in production
-            TextButton(
-              onPressed: () {
-                setState(() {
-                  _isClarificationState = !_isClarificationState;
-                });
-              },
-              child: const Text(
-                'تبديل',
-                style: TextStyle(
-                  fontFamily: 'IBM Plex Sans Arabic',
-                  fontSize: 12,
-                  color: Color(0xFFC2410C),
+            if (kDebugMode)
+              TextButton(
+                onPressed: () {
+                  setState(() {
+                    _isClarificationState = !_isClarificationState;
+                  });
+                },
+                child: const Text(
+                  'تبديل',
+                  style: TextStyle(
+                    fontFamily: 'IBM Plex Sans Arabic',
+                    fontSize: 12,
+                    color: Color(0xFFC2410C),
+                  ),
                 ),
               ),
-            ),
           ],
           bottom: const PreferredSize(
             preferredSize: Size.fromHeight(1),
@@ -313,20 +374,57 @@ class _ClarificationScreenState extends State<ClarificationScreen> {
                   ),
                   const SizedBox(height: 24),
                   
-                  // Department Options
-                  ..._departments.map((dept) {
-                    return _buildSelectableDepartmentCard(
-                      title: dept['name'],
-                      description: dept['description'],
-                      icon: dept['icon'],
-                      isSelected: _selectedDepartment == dept['name'],
-                      onTap: () {
-                        setState(() {
-                          _selectedDepartment = dept['name'];
-                        });
-                      },
-                    );
-                  }),
+                  if (_isLoadingDepartments)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 24.0),
+                      child: Center(
+                        child: CircularProgressIndicator(color: Color(0xFFF97316)),
+                      ),
+                    )
+                  else if (_departmentsError != null)
+                    Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            _departmentsError!,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontFamily: 'IBM Plex Sans Arabic',
+                              fontSize: 14,
+                              color: Color(0xFF57534E),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          TextButton(
+                            onPressed: _loadDepartments,
+                            child: const Text(
+                              'إعادة المحاولة',
+                              style: TextStyle(
+                                fontFamily: 'IBM Plex Sans Arabic',
+                                color: Color(0xFFC2410C),
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  else
+                    // Department Options
+                    ..._departments.map((dept) {
+                      return _buildSelectableDepartmentCard(
+                        title: dept['name'],
+                        description: dept['description'],
+                        icon: dept['icon'],
+                        isSelected: _selectedDepartmentId == dept['id'],
+                        onTap: () {
+                          setState(() {
+                            _selectedDepartmentId = dept['id'];
+                          });
+                        },
+                      );
+                    }),
                   
                   const SizedBox(height: 24),
                 ],
@@ -348,7 +446,7 @@ class _ClarificationScreenState extends State<ClarificationScreen> {
                           color: Colors.transparent,
                           child: InkWell(
                             borderRadius: BorderRadius.circular(14),
-                            onTap: _isLoading ? null : () => Navigator.pop(context),
+                            onTap: () => Navigator.pop(context),
                             child: const Center(
                               child: Text(
                                 'رجوع',
@@ -376,7 +474,7 @@ class _ClarificationScreenState extends State<ClarificationScreen> {
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
                             colors: (_isClarificationState && _selectedClarificationOption == null) || 
-                                    (!_isClarificationState && _selectedDepartment == null)
+                                    (!_isClarificationState && _selectedDepartmentId == null)
                                 ? [const Color(0xFFF5F0EA), const Color(0xFFF5F0EA)] // disabled-bg
                                 : [const Color(0xFFF26B0F), const Color(0xFFD9480F)],
                           ),
@@ -386,31 +484,22 @@ class _ClarificationScreenState extends State<ClarificationScreen> {
                           child: InkWell(
                             borderRadius: BorderRadius.circular(14),
                             onTap: ((_isClarificationState && _selectedClarificationOption != null) || 
-                                    (!_isClarificationState && _selectedDepartment != null)) && !_isLoading
+                                    (!_isClarificationState && _selectedDepartmentId != null))
                                 ? _handleContinue
                                 : null,
                             child: Center(
-                              child: _isLoading
-                                  ? const SizedBox(
-                                      width: 24,
-                                      height: 24,
-                                      child: CircularProgressIndicator(
-                                        color: Colors.white,
-                                        strokeWidth: 2.5,
-                                      ),
-                                    )
-                                  : Text(
-                                      'متابعة',
-                                      style: TextStyle(
-                                        fontFamily: 'IBM Plex Sans Arabic',
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w700,
-                                        color: ((_isClarificationState && _selectedClarificationOption == null) || 
-                                                (!_isClarificationState && _selectedDepartment == null))
-                                            ? const Color(0xFFA8A29E) // disabled-text
-                                            : Colors.white,
-                                      ),
-                                    ),
+                              child: Text(
+                                'متابعة',
+                                style: TextStyle(
+                                  fontFamily: 'IBM Plex Sans Arabic',
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                  color: ((_isClarificationState && _selectedClarificationOption == null) || 
+                                          (!_isClarificationState && _selectedDepartmentId == null))
+                                      ? const Color(0xFFA8A29E) // disabled-text
+                                      : Colors.white,
+                                ),
+                              ),
                             ),
                           ),
                         ),
@@ -491,7 +580,7 @@ class _ClarificationScreenState extends State<ClarificationScreen> {
 
   Widget _buildSelectableDepartmentCard({
     required String title,
-    required String description,
+    required String? description,
     required IconData icon,
     required bool isSelected,
     required VoidCallback onTap,
@@ -536,15 +625,17 @@ class _ClarificationScreenState extends State<ClarificationScreen> {
                       color: const Color(0xFF1C1917),
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    description,
-                    style: const TextStyle(
-                      fontFamily: 'IBM Plex Sans Arabic',
-                      fontSize: 14,
-                      color: Color(0xFF78716C),
+                  if (description != null && description.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      description,
+                      style: const TextStyle(
+                        fontFamily: 'IBM Plex Sans Arabic',
+                        fontSize: 14,
+                        color: Color(0xFF78716C),
+                      ),
                     ),
-                  ),
+                  ],
                 ],
               ),
             ),

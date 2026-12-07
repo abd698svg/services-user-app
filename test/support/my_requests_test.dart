@@ -2,11 +2,12 @@
 //
 // TIP: the date test only proves something when the machine is NOT in UTC.
 //   TZ=Asia/Damascus flutter test test/my_requests_test.dart
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'support/fixtures.dart';
-import 'support/harness.dart';
-import 'support/screens.dart';
+import 'fixtures.dart';
+import 'harness.dart';
+import 'screens.dart';
 
 Future<void> openList(
   WidgetTester tester,

@@ -1,6 +1,10 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:university_services/core/api.dart';
 import 'package:university_services/core/helpers.dart';
+import 'package:university_services/widgets/university_mascot_widget.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({Key? key}) : super(key: key);
@@ -11,6 +15,7 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
+  final _mascotKey = GlobalKey<UniversityMascotWidgetState>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
 
@@ -18,6 +23,15 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _isLoading = false;
   String? _errorMessage;
   Map<String, String> _fieldErrors = {};
+
+  @override
+  void initState() {
+    super.initState();
+    // Greet the student with a wave right after the screen builds
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _mascotKey.currentState?.wave();
+    });
+  }
 
   @override
   void dispose() {
@@ -51,7 +65,7 @@ class _LoginScreenState extends State<LoginScreen> {
           'password': password,
         },
         auth: false,
-      );
+      ).timeout(const Duration(seconds: 10));
 
       if (!mounted) return;
 
@@ -60,14 +74,25 @@ class _LoginScreenState extends State<LoginScreen> {
         final token = data['token'];
         if (token is String && token.isNotEmpty) {
           await Api.saveToken(token);
-        }
+          if (!mounted) return;
+          setState(() {
+            _isLoading = false;
+          });
 
-        if (!mounted) return;
-        setState(() {
-          _isLoading = false;
-        });
-        Navigator.pushReplacementNamed(context, '/home');
-        return;
+          // Celebrate login success briefly before navigating
+          _mascotKey.currentState?.celebrate();
+          await Future.delayed(const Duration(milliseconds: 650));
+
+          if (!mounted) return;
+          Navigator.pushReplacementNamed(context, '/home');
+          return;
+        } else {
+          setState(() {
+            _errorMessage = messageForCode('server_error');
+            _isLoading = false;
+          });
+          return;
+        }
       }
 
       final code = Api.errorCode(response);
@@ -78,9 +103,14 @@ class _LoginScreenState extends State<LoginScreen> {
           _isLoading = false;
         });
       } else if (response.statusCode == 422) {
+        final decoded = Api.decode(response);
         setState(() {
-          _fieldErrors = fieldErrors(Api.decode(response));
-          _errorMessage = null;
+          _fieldErrors = fieldErrors(decoded);
+          if (!_fieldErrors.containsKey('email') && !_fieldErrors.containsKey('password')) {
+            _errorMessage = messageForCode(code, fallback: decoded['message']?.toString());
+          } else {
+            _errorMessage = null;
+          }
           _isLoading = false;
         });
       } else if (response.statusCode == 429) {
@@ -95,10 +125,22 @@ class _LoginScreenState extends State<LoginScreen> {
         setState(() {
           _errorMessage = response.statusCode == 500
               ? messageForCode(code)
-              : 'تعذر الاتصال بالخادم. حاول لاحقاً.';
+              : messageForCode(code, fallback: Api.decode(response)['message']?.toString());
           _isLoading = false;
         });
       }
+    } on SocketException {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = 'تعذر الاتصال بالخادم. تأكد من أن الخادم يعمل.';
+        _isLoading = false;
+      });
+    } on TimeoutException {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = 'تعذر الاتصال بالخادم. تأكد من أن الخادم يعمل.';
+        _isLoading = false;
+      });
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -130,34 +172,20 @@ class _LoginScreenState extends State<LoginScreen> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // App Logo / Icon Header
+                    // Animated University Mascot Header
                     Center(
-                      child: Container(
-                        width: 80,
-                        height: 80,
-                        decoration: const BoxDecoration(
-                          shape: BoxShape.circle,
-                          gradient: LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [Color(0xFFF26B0F), Color(0xFFD9480F)],
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Color(0x59EA580C),
-                              blurRadius: 16,
-                              offset: Offset(0, 6),
-                            ),
-                          ],
-                        ),
-                        child: const Icon(
-                          Icons.assignment_turned_in_rounded,
-                          size: 40,
-                          color: Colors.white,
+                      child: SizedBox(
+                        width: 150,
+                        height: 150,
+                        child: UniversityMascotWidget(
+                          key: _mascotKey,
+                          isThinking: _isLoading,
+                          primaryColor: Colors.white,
+                          secondaryColor: const Color(0xFFF97316),
                         ),
                       ),
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 16),
                     const Text(
                       'مرحباً بك مجدداً',
                       textAlign: TextAlign.center,
@@ -207,7 +235,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(color: Color(0xFFF97316), width: 2),
+                          borderSide: const BorderSide(color: Color(0xFFF26B0F), width: 2),
                         ),
                       ),
                       onChanged: (_) {
@@ -263,7 +291,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(color: Color(0xFFF97316), width: 2),
+                          borderSide: const BorderSide(color: Color(0xFFF26B0F), width: 2),
                         ),
                       ),
                       onChanged: (_) {
@@ -367,7 +395,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             Navigator.pushNamed(context, '/register');
                           },
                           style: TextButton.styleFrom(
-                            padding: EdgeInsets.symmetric(horizontal: 8),
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
                             minimumSize: Size.zero,
                             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                           ),

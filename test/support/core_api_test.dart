@@ -6,9 +6,9 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 
-import 'support/core.dart';
-import 'support/fixtures.dart';
-import 'support/harness.dart';
+import 'core.dart';
+import 'fixtures.dart';
+import 'harness.dart';
 
 void main() {
   setUp(() {

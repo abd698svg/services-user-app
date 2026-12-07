@@ -1,6 +1,10 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:university_services/core/api.dart';
 import 'package:university_services/core/helpers.dart';
+import 'package:university_services/widgets/university_mascot_widget.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({Key? key}) : super(key: key);
@@ -11,6 +15,7 @@ class RegisterScreen extends StatefulWidget {
 
 class _RegisterScreenState extends State<RegisterScreen> {
   final _formKey = GlobalKey<FormState>();
+  final _mascotKey = GlobalKey<UniversityMascotWidgetState>();
   final _nameController = TextEditingController();
   final _studentIdController = TextEditingController();
   final _emailController = TextEditingController();
@@ -22,6 +27,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
   bool _isLoading = false;
   String? _errorMessage;
   Map<String, String> _fieldErrors = {};
+
+  @override
+  void initState() {
+    super.initState();
+    // Greet the new student with a wave right after the screen builds
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _mascotKey.currentState?.wave();
+    });
+  }
 
   @override
   void dispose() {
@@ -64,7 +78,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
           'password_confirmation': passwordConfirmation,
         },
         auth: false,
-      );
+      ).timeout(const Duration(seconds: 10));
 
       if (!mounted) return;
 
@@ -73,22 +87,40 @@ class _RegisterScreenState extends State<RegisterScreen> {
         final token = data['token'];
         if (token is String && token.isNotEmpty) {
           await Api.saveToken(token);
+          if (!mounted) return;
+          setState(() {
+            _isLoading = false;
+          });
+
+          // Celebrate registration success briefly before navigating
+          _mascotKey.currentState?.celebrate();
+          await Future.delayed(const Duration(milliseconds: 650));
+
+          if (!mounted) return;
+          Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false);
+          return;
         }
 
-        if (!mounted) return;
         setState(() {
+          _errorMessage = messageForCode('server_error');
           _isLoading = false;
         });
-        Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false);
         return;
       }
 
       final code = Api.errorCode(response);
 
       if (response.statusCode == 422) {
+        final decoded = Api.decode(response);
         setState(() {
-          _fieldErrors = fieldErrors(Api.decode(response));
-          _errorMessage = null;
+          _fieldErrors = fieldErrors(decoded);
+          final hasFieldErrors = _fieldErrors.containsKey('full_name') ||
+              _fieldErrors.containsKey('student_id') ||
+              _fieldErrors.containsKey('email') ||
+              _fieldErrors.containsKey('password');
+          _errorMessage = hasFieldErrors
+              ? null
+              : messageForCode(code, fallback: decoded['message']?.toString());
           _isLoading = false;
         });
       } else if (response.statusCode == 429) {
@@ -103,10 +135,22 @@ class _RegisterScreenState extends State<RegisterScreen> {
         setState(() {
           _errorMessage = response.statusCode == 500
               ? messageForCode(code)
-              : 'تعذر الاتصال بالخادم. حاول لاحقاً.';
+              : messageForCode(code, fallback: Api.decode(response)['message']?.toString());
           _isLoading = false;
         });
       }
+    } on SocketException {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = 'تعذر الاتصال بالخادم. تأكد من أن الخادم يعمل.';
+        _isLoading = false;
+      });
+    } on TimeoutException {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = 'تعذر الاتصال بالخادم. تأكد من أن الخادم يعمل.';
+        _isLoading = false;
+      });
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -159,8 +203,23 @@ class _RegisterScreenState extends State<RegisterScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  // Animated University Mascot Header
+                  Center(
+                    child: SizedBox(
+                      width: 130,
+                      height: 130,
+                      child: UniversityMascotWidget(
+                        key: _mascotKey,
+                        isThinking: _isLoading,
+                        primaryColor: Colors.white,
+                        secondaryColor: const Color(0xFFF97316),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
                   const Text(
                     'تسجيل طالب جديد',
+                    textAlign: TextAlign.center,
                     style: TextStyle(
                       fontFamily: 'IBM Plex Sans Arabic',
                       fontSize: 20,
@@ -171,6 +230,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   const SizedBox(height: 8),
                   const Text(
                     'أدخل بياناتك الشخصية والأكاديمية لإنشاء حساب على النظام.',
+                    textAlign: TextAlign.center,
                     style: TextStyle(
                       fontFamily: 'IBM Plex Sans Arabic',
                       fontSize: 14,
@@ -433,7 +493,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       child: Row(
                         children: [
                           const Icon(Icons.error_outline, color: Color(0xFFDC2626), size: 20),
-                          const SizedBox(width: 8),
+                          const SizedBox(width: 12),
                           Expanded(
                             child: Text(
                               _errorMessage!,
@@ -451,47 +511,39 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   ],
 
                   // Register Button
-                  Container(
-                    height: 52,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(14),
-                      gradient: const LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [Color(0xFFF26B0F), Color(0xFFD9480F)],
-                      ),
-                    ),
-                    child: Material(
-                      color: Colors.transparent,
-                      child: InkWell(
+                  ElevatedButton(
+                    onPressed: _isLoading ? null : _handleRegister,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFFF97316),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14),
-                        onTap: _isLoading ? null : _handleRegister,
-                        child: Center(
-                          child: _isLoading
-                              ? const SizedBox(
-                                  width: 24,
-                                  height: 24,
-                                  child: CircularProgressIndicator(
-                                    color: Colors.white,
-                                    strokeWidth: 2.5,
-                                  ),
-                                )
-                              : const Text(
-                                  'إنشاء الحساب',
-                                  style: TextStyle(
-                                    fontFamily: 'IBM Plex Sans Arabic',
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w700,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                        ),
                       ),
+                      elevation: 0,
+                      disabledBackgroundColor: const Color(0xFFFDBA74),
                     ),
+                    child: _isLoading
+                        ? const SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                            ),
+                          )
+                        : const Text(
+                            'إنشاء الحساب',
+                            style: TextStyle(
+                              fontFamily: 'IBM Plex Sans Arabic',
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 16),
 
-                  // Login Link
+                  // Back to Login
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
@@ -504,21 +556,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         ),
                       ),
                       TextButton(
-                        onPressed: () {
-                          Navigator.pop(context);
-                        },
-                        style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                          minimumSize: Size.zero,
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        ),
+                        onPressed: () => Navigator.pop(context),
                         child: const Text(
                           'تسجيل الدخول',
                           style: TextStyle(
                             fontFamily: 'IBM Plex Sans Arabic',
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
-                            color: Color(0xFFC2410C),
+                            color: Color(0xFFF97316),
                           ),
                         ),
                       ),

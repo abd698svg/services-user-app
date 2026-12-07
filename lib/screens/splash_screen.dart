@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import '../core/api.dart';
 
@@ -18,6 +21,7 @@ class _SplashScreenState extends State<SplashScreen> {
   Future<void> _checkAuthAndNavigate() async {
     // Wait a brief moment for the splash screen presentation (e.g., 1.5 seconds)
     await Future.delayed(const Duration(milliseconds: 1500));
+    if (!mounted) return;
 
     final token = await Api.readToken();
     if (!mounted) return;
@@ -28,19 +32,29 @@ class _SplashScreenState extends State<SplashScreen> {
     }
 
     try {
-      final response = await Api.get('/user');
-
+      final response = await Api.get('/user').timeout(const Duration(seconds: 10));
       if (!mounted) return;
-      if (response.statusCode == 200) {
-        Navigator.pushReplacementNamed(context, '/home');
-      } else if (response.statusCode == 401) {
-        await Api.expireSession(context);
-      } else {
-        Navigator.pushReplacementNamed(context, '/home');
-      }
+
+      // Rule 4: Only a 401 may clear the token. handleUnauthorized handles this.
+      if (await Api.handleUnauthorized(context, response)) return;
+      if (!mounted) return;
+
+      // Bug A: 200 OK or any non-401 error (e.g., 403, 404, 429, 500, 503) preserves the session.
+      // The token is KEPT, and the user is sent to the home screen.
+      Navigator.pushReplacementNamed(context, '/home');
     } on SessionExpired {
-      if (mounted) await Api.expireSession(context);
+      if (mounted) {
+        await Api.expireSession(context);
+        if (!mounted) return;
+      }
+    } on SocketException {
+      // Bug B: Network exception is retryable and NEVER clears the session.
+      if (mounted) Navigator.pushReplacementNamed(context, '/home');
+    } on TimeoutException {
+      // Bug B: Timeout is retryable and NEVER clears the session.
+      if (mounted) Navigator.pushReplacementNamed(context, '/home');
     } catch (_) {
+      // Bug B: Anything else (like http.ClientException) also preserves the session.
       if (mounted) {
         Navigator.pushReplacementNamed(context, '/home');
       }

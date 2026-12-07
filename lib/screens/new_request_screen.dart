@@ -1,5 +1,10 @@
+import 'dart:async';
+import 'dart:io';
 import 'dart:math';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+
 import '../core/api.dart';
 import '../core/helpers.dart';
 
@@ -11,7 +16,7 @@ import '../core/helpers.dart';
 enum AiClassificationStatus { checking, available, unavailable }
 
 class NewRequestScreen extends StatefulWidget {
-  const NewRequestScreen({Key? key}) : super(key: key);
+  const NewRequestScreen({super.key});
 
   @override
   State<NewRequestScreen> createState() => _NewRequestScreenState();
@@ -22,9 +27,12 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
   final _titleController = TextEditingController();
   final _descriptionController = TextEditingController();
   final _locationController = TextEditingController();
+  final ImagePicker _picker = ImagePicker();
   bool _isLoading = false;
   String? _errorMessage;
-  bool _hasImage = false;
+  XFile? _pickedImage;
+  String? _imageError;
+  String? _attachmentId;
 
   // AI / department state
   AiClassificationStatus _aiStatus = AiClassificationStatus.checking;
@@ -54,10 +62,7 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
 
   Future<void> _initialize() async {
     // Run both in parallel; the UI renders whichever finishes first.
-    await Future.wait([
-      _loadDepartments(),
-      _tryAiClassification(),
-    ]);
+    await Future.wait([_loadDepartments(), _tryAiClassification()]);
   }
 
   /// AI classification is *not* part of the current contract (v1.2 §9).
@@ -76,33 +81,38 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
   }
 
   Future<void> _loadDepartments() async {
+    if (!mounted) return;
     setState(() {
       _isLoadingDepartments = true;
       _departmentError = null;
     });
 
     try {
-      final response = await Api.get('/departments');
+      final response = await Api.get('/departments')
+          .timeout(const Duration(seconds: 10));
 
       if (!mounted) return;
+      if (await Api.handleUnauthorized(context, response)) return;
+      if (!mounted) return;
+
       if (response.statusCode == 200) {
         final data = Api.decode(response);
         final items = (data['data'] as List?) ?? const [];
         setState(() {
-          _departments = items.whereType<Map>().map<Map<String, dynamic>>((item) {
-            return {
-              'id': item['id'] as int,
-              'slug': item['slug'] as String? ?? '',
-              'name': localized(item['name'], fallback: 'قسم'),
-            };
-          }).toList();
+          _departments = items
+              .whereType<Map>()
+              .where((item) => item['id'] is int)
+              .map<Map<String, dynamic>>((item) {
+                return {
+                  'id': item['id'] as int,
+                  'slug': item['slug'] as String? ?? '',
+                  'name': localized(item['name'], fallback: 'قسم'),
+                };
+              })
+              .toList();
           _isLoadingDepartments = false;
         });
         return;
-      }
-
-      if (response.statusCode == 401) {
-        if (await Api.handleUnauthorized(context, response)) return;
       }
 
       setState(() {
@@ -111,6 +121,20 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
       });
     } on SessionExpired {
       if (mounted) await Api.expireSession(context);
+    } on SocketException {
+      if (mounted) {
+        setState(() {
+          _departmentError = 'تعذر الاتصال بالخادم لتحميل الأقسام.';
+          _isLoadingDepartments = false;
+        });
+      }
+    } on TimeoutException {
+      if (mounted) {
+        setState(() {
+          _departmentError = 'تعذر الاتصال بالخادم لتحميل الأقسام.';
+          _isLoadingDepartments = false;
+        });
+      }
     } catch (_) {
       if (mounted) {
         setState(() {
@@ -168,6 +192,82 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
 
     setState(() => _isLoading = true);
 
+    if (_pickedImage != null && _attachmentId == null) {
+      setState(() => _imageError = null);
+      try {
+        final up = await Api.upload(
+          '/uploads',
+          field: 'image',
+          filePath: _pickedImage!.path,
+        ).timeout(const Duration(seconds: 10));
+
+        if (!mounted) return;
+        if (await Api.handleUnauthorized(context, up)) return;
+
+        if (up.statusCode == 201) {
+          final uploadData = Api.decode(up);
+          final upload = uploadData['upload'];
+          final id = upload is Map ? upload['id']?.toString() : null;
+          if (id == null || id.isEmpty) {
+            setState(() {
+              _isLoading = false;
+              _errorMessage = 'تعذر رفع الصورة، يرجى المحاولة مرة أخرى.';
+            });
+            return;
+          }
+          setState(() => _attachmentId = id);
+        } else if (up.statusCode == 422) {
+          final imageMessage = fieldErrors(Api.decode(up))['image'];
+          setState(() {
+            _isLoading = false;
+            _imageError = imageMessage ?? 'تعذر رفع الصورة، اختر صورة أخرى';
+          });
+          return;
+        } else if (up.statusCode == 429) {
+          final seconds = Api.retryAfterSeconds(up);
+          setState(() {
+            _isLoading = false;
+            _errorMessage = seconds == null
+                ? 'محاولات كثيرة، يرجى الانتظار قليلاً.'
+                : 'طلبات كثيرة. يرجى المحاولة بعد $seconds ثانية.';
+          });
+          return;
+        } else {
+          setState(() {
+            _isLoading = false;
+            _errorMessage = 'تعذر رفع الصورة، يرجى المحاولة مرة أخرى.';
+          });
+          return;
+        }
+      } on SessionExpired {
+        if (mounted) await Api.expireSession(context);
+      } on SocketException {
+        if (mounted) {
+          setState(() {
+            _isLoading = false;
+            _errorMessage = 'تعذر رفع الصورة، يرجى المحاولة مرة أخرى.';
+          });
+        }
+        return;
+      } on TimeoutException {
+        if (mounted) {
+          setState(() {
+            _isLoading = false;
+            _errorMessage = 'تعذر رفع الصورة، يرجى المحاولة مرة أخرى.';
+          });
+        }
+        return;
+      } catch (_) {
+        if (mounted) {
+          setState(() {
+            _isLoading = false;
+            _errorMessage = 'تعذر رفع الصورة، يرجى المحاولة مرة أخرى.';
+          });
+        }
+        return;
+      }
+    }
+
     final body = <String, dynamic>{
       'title': _titleController.text.trim(),
       'description': _descriptionController.text.trim(),
@@ -175,7 +275,7 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
           ? null
           : _locationController.text.trim(),
       'department_id': _selectedDepartmentId,
-      'attachment_id': null,
+      'attachment_id': _attachmentId,
     };
 
     try {
@@ -183,9 +283,10 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
         '/requests',
         body: body,
         headers: {'Idempotency-Key': _idempotencyKey},
-      );
+      ).timeout(const Duration(seconds: 10));
 
       if (!mounted) return;
+      if (await Api.handleUnauthorized(context, response)) return;
 
       if (response.statusCode == 200 || response.statusCode == 201) {
         setState(() {
@@ -193,15 +294,12 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
           _attemptFailed = false;
           _idempotencyKey = _generateUuid();
         });
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('تم إرسال الطلب بنجاح')),
-        );
+        if (!mounted) return;
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('تم إرسال الطلب بنجاح')));
         Navigator.pushReplacementNamed(context, '/my_requests');
         return;
-      }
-
-      if (response.statusCode == 401) {
-        if (await Api.handleUnauthorized(context, response)) return;
       }
 
       final code = Api.errorCode(response);
@@ -212,7 +310,8 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
           _attemptFailed = true;
           _isLoading = false;
           _idempotencyKey = _generateUuid();
-          _errorMessage = 'تم استخدام مفتاح الإرسال مسبقاً، يرجى إرسال الطلب مرة أخرى.';
+          _errorMessage =
+              'تم استخدام مفتاح الإرسال مسبقاً، يرجى إرسال الطلب مرة أخرى.';
         });
         return;
       }
@@ -222,8 +321,37 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
           _attemptFailed = true;
           _isLoading = false;
           _fieldErrors = fieldErrors(data);
-          if (_fieldErrors.isEmpty) {
-            _errorMessage = messageForCode(code, fallback: data['message']?.toString());
+
+          final attachmentError = _fieldErrors['attachment_id'];
+          if (attachmentError != null) {
+            _attachmentId = null;
+            _idempotencyKey = _generateUuid();
+            _imageError = attachmentError;
+            _fieldErrors = const {};
+            _errorMessage = null;
+            return;
+          }
+
+          const inlineKeys = {
+            'title',
+            'description',
+            'location',
+            'department_id',
+          };
+          final other = _fieldErrors.entries
+              .where((e) => !inlineKeys.contains(e.key))
+              .map((e) => e.value)
+              .toList();
+
+          if (other.isNotEmpty) {
+            _errorMessage = other.join('\n');
+          } else if (_fieldErrors.isEmpty) {
+            _errorMessage = messageForCode(
+              code,
+              fallback: data['message']?.toString(),
+            );
+          } else {
+            _errorMessage = null;
           }
         });
         return;
@@ -247,11 +375,30 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
         if (response.statusCode >= 500) {
           _errorMessage = 'تعذر إرسال الطلب. يرجى المحاولة مرة أخرى.';
         } else {
-          _errorMessage = messageForCode(code, fallback: data['message']?.toString());
+          _errorMessage = messageForCode(
+            code,
+            fallback: data['message']?.toString(),
+          );
         }
       });
     } on SessionExpired {
       if (mounted) await Api.expireSession(context);
+    } on SocketException {
+      if (mounted) {
+        setState(() {
+          _attemptFailed = true;
+          _errorMessage = 'تعذر الاتصال بالخادم. يرجى المحاولة مرة أخرى.';
+          _isLoading = false;
+        });
+      }
+    } on TimeoutException {
+      if (mounted) {
+        setState(() {
+          _attemptFailed = true;
+          _errorMessage = 'تعذر الاتصال بالخادم. يرجى المحاولة مرة أخرى.';
+          _isLoading = false;
+        });
+      }
     } catch (_) {
       if (mounted) {
         setState(() {
@@ -263,10 +410,53 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
     }
   }
 
-  void _mockPickImage() {
-    _payloadEdited();
-    // TODO: image_picker + POST /uploads (contract §5). For now this is a mock.
-    setState(() => _hasImage = true);
+  Future<void> _pickImage() async {
+    if (_isLoading) return;
+
+    try {
+      final file = await _picker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1600,
+        maxHeight: 1600,
+        imageQuality: 80,
+      );
+      if (file == null || !mounted) return;
+
+      final extension = file.name.split('.').last.toLowerCase();
+      if (!{'jpg', 'jpeg', 'png', 'webp'}.contains(extension)) {
+        setState(() {
+          _imageError = 'نوع الصورة غير مدعوم. المسموح: JPG أو PNG أو WebP';
+        });
+        return;
+      }
+
+      final size = await file.length();
+      if (!mounted) return;
+      if (size > 5 * 1024 * 1024) {
+        setState(() {
+          _imageError = 'حجم الصورة يتجاوز 5 ميغابايت';
+        });
+        return;
+      }
+
+      _payloadEdited();
+      setState(() {
+        _pickedImage = file;
+        _attachmentId = null;
+        _imageError = null;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _imageError = 'تعذر اختيار الصورة. يرجى المحاولة مرة أخرى.';
+      });
+    }
+  }
+
+  String _imageSizeLabel(int bytes) {
+    if (bytes < 1024) return '$bytes B';
+    if (bytes < 1024 * 1024) return '${(bytes / 1024).round()} KB';
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
   }
 
   static String _generateUuid() {
@@ -312,7 +502,10 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
         ),
         body: SafeArea(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 24.0),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 20.0,
+              vertical: 24.0,
+            ),
             child: Form(
               key: _formKey,
               child: Column(
@@ -363,31 +556,42 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
                       ),
                       filled: true,
                       fillColor: Colors.white,
-                      contentPadding:
-                          const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 18,
+                      ),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(14),
-                        borderSide:
-                            const BorderSide(color: Color(0xFFE7DDD2), width: 1.5),
+                        borderSide: const BorderSide(
+                          color: Color(0xFFE7DDD2),
+                          width: 1.5,
+                        ),
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(14),
-                        borderSide:
-                            const BorderSide(color: Color(0xFFE7DDD2), width: 1.5),
+                        borderSide: const BorderSide(
+                          color: Color(0xFFE7DDD2),
+                          width: 1.5,
+                        ),
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(14),
-                        borderSide:
-                            const BorderSide(color: Color(0xFFF97316), width: 2),
+                        borderSide: const BorderSide(
+                          color: Color(0xFFF97316),
+                          width: 2,
+                        ),
                       ),
                       errorBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(14),
-                        borderSide:
-                            const BorderSide(color: Color(0xFFDC2626), width: 2),
+                        borderSide: const BorderSide(
+                          color: Color(0xFFDC2626),
+                          width: 2,
+                        ),
                       ),
                     ),
-                    validator: (v) =>
-                        (v == null || v.trim().isEmpty) ? 'الرجاء إدخال عنوان الطلب' : null,
+                    validator: (v) => (v == null || v.trim().isEmpty)
+                        ? 'الرجاء إدخال عنوان الطلب'
+                        : null,
                   ),
                   const SizedBox(height: 16),
 
@@ -407,8 +611,7 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
                       labelText: 'وصف المشكلة أو الاستفسار',
                       errorText: _fieldErrors['description'],
                       alignLabelWithHint: true,
-                      hintText:
-                          'يرجى وصف ما حدث، ومتى بدأ، وأين يقع المكان. كلما زادت التفاصيل، كان التوجيه أدق.',
+                      hintText: 'يرجى وصف ما حدث، ومتى بدأ، وأين يقع المكان. كلما زادت التفاصيل، كان التوجيه أدق.',
                       hintStyle: const TextStyle(
                         fontFamily: 'IBM Plex Sans Arabic',
                         fontSize: 14,
@@ -424,36 +627,51 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
                       ),
                       filled: true,
                       fillColor: Colors.white,
-                      contentPadding:
-                          const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 16,
+                      ),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(14),
-                        borderSide:
-                            const BorderSide(color: Color(0xFFE7DDD2), width: 1.5),
+                        borderSide: const BorderSide(
+                          color: Color(0xFFE7DDD2),
+                          width: 1.5,
+                        ),
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(14),
-                        borderSide:
-                            const BorderSide(color: Color(0xFFE7DDD2), width: 1.5),
+                        borderSide: const BorderSide(
+                          color: Color(0xFFE7DDD2),
+                          width: 1.5,
+                        ),
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(14),
-                        borderSide:
-                            const BorderSide(color: Color(0xFFF97316), width: 2),
+                        borderSide: const BorderSide(
+                          color: Color(0xFFF97316),
+                          width: 2,
+                        ),
                       ),
                       errorBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(14),
-                        borderSide:
-                            const BorderSide(color: Color(0xFFDC2626), width: 2),
+                        borderSide: const BorderSide(
+                          color: Color(0xFFDC2626),
+                          width: 2,
+                        ),
                       ),
                     ),
-                    validator: (v) =>
-                        (v == null || v.trim().isEmpty) ? 'الرجاء إدخال وصف للمشكلة' : null,
+                    validator: (v) => (v == null || v.trim().isEmpty)
+                        ? 'الرجاء إدخال وصف للمشكلة'
+                        : null,
                   ),
                   const SizedBox(height: 8),
                   Row(
                     children: const [
-                      Icon(Icons.auto_awesome, size: 14, color: Color(0xFFF97316)),
+                      Icon(
+                        Icons.auto_awesome,
+                        size: 14,
+                        color: Color(0xFFF97316),
+                      ),
                       SizedBox(width: 4),
                       Expanded(
                         child: Text(
@@ -482,7 +700,8 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
                     decoration: InputDecoration(
                       labelText: 'الموقع (اختياري)',
                       errorText: _fieldErrors['location'],
-                      hintText: 'مثال: مبنى كلية الهندسة، الطابق الثاني، مختبر 204',
+                      hintText:
+                          'مثال: مبنى كلية الهندسة، الطابق الثاني، مختبر 204',
                       labelStyle: const TextStyle(
                         fontFamily: 'IBM Plex Sans Arabic',
                         color: Color(0xFF78716C),
@@ -493,24 +712,34 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
                       ),
                       filled: true,
                       fillColor: Colors.white,
-                      contentPadding:
-                          const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
-                      prefixIcon: const Icon(Icons.location_on_outlined,
-                          color: Color(0xFF78716C)),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 18,
+                      ),
+                      prefixIcon: const Icon(
+                        Icons.location_on_outlined,
+                        color: Color(0xFF78716C),
+                      ),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(14),
-                        borderSide:
-                            const BorderSide(color: Color(0xFFE7DDD2), width: 1.5),
+                        borderSide: const BorderSide(
+                          color: Color(0xFFE7DDD2),
+                          width: 1.5,
+                        ),
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(14),
-                        borderSide:
-                            const BorderSide(color: Color(0xFFE7DDD2), width: 1.5),
+                        borderSide: const BorderSide(
+                          color: Color(0xFFE7DDD2),
+                          width: 1.5,
+                        ),
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(14),
-                        borderSide:
-                            const BorderSide(color: Color(0xFFF97316), width: 2),
+                        borderSide: const BorderSide(
+                          color: Color(0xFFF97316),
+                          width: 2,
+                        ),
                       ),
                     ),
                   ),
@@ -536,9 +765,9 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  if (!_hasImage)
+                  if (_pickedImage == null)
                     GestureDetector(
-                      onTap: _mockPickImage,
+                      onTap: _pickImage,
                       child: Container(
                         width: double.infinity,
                         height: 100,
@@ -546,13 +775,18 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
                           color: const Color(0xFFFFF7ED),
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(
-                              color: const Color(0xFFFED7AA), width: 1.5),
+                            color: const Color(0xFFFED7AA),
+                            width: 1.5,
+                          ),
                         ),
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: const [
-                            Icon(Icons.add_photo_alternate_outlined,
-                                size: 32, color: Color(0xFFC2410C)),
+                            Icon(
+                              Icons.add_photo_alternate_outlined,
+                              size: 32,
+                              color: Color(0xFFC2410C),
+                            ),
                             SizedBox(height: 8),
                             Text(
                               'اضغط لاختيار صورة من جهازك',
@@ -584,30 +818,80 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
                               color: const Color(0xFFF5F0EA),
                               borderRadius: BorderRadius.circular(12),
                             ),
-                            child: const Icon(Icons.image, color: Color(0xFFA8A29E)),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(12),
+                              child: Image.file(
+                                File(_pickedImage!.path),
+                                fit: BoxFit.cover,
+                                errorBuilder: (context, error, stackTrace) =>
+                                    const Icon(
+                                      Icons.image,
+                                      color: Color(0xFFA8A29E),
+                                    ),
+                              ),
+                            ),
                           ),
                           const SizedBox(width: 12),
-                          const Expanded(
+                          Expanded(
                             child: Text(
-                              'صورة_الشاشة.jpg',
-                              style: TextStyle(
+                              _pickedImage!.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
                                 fontFamily: 'IBM Plex Sans Arabic',
                                 fontSize: 14,
                                 color: Color(0xFF1C1917),
                               ),
                             ),
                           ),
+                          FutureBuilder<int>(
+                            future: _pickedImage!.length(),
+                            builder: (context, snapshot) {
+                              if (!snapshot.hasData) {
+                                return const SizedBox.shrink();
+                              }
+                              final label = _imageSizeLabel(snapshot.data!);
+                              return Padding(
+                                padding: const EdgeInsets.only(right: 8),
+                                child: Text(
+                                  label,
+                                  style: const TextStyle(
+                                    fontFamily: 'IBM Plex Sans Arabic',
+                                    fontSize: 12,
+                                    color: Color(0xFF78716C),
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
                           IconButton(
-                            icon: const Icon(Icons.delete_outline,
-                                color: Color(0xFFDC2626)),
+                            icon: const Icon(
+                              Icons.delete_outline,
+                              color: Color(0xFFDC2626),
+                            ),
                             onPressed: () {
-              _payloadEdited();
-              setState(() => _hasImage = false);
-            },
+                              _payloadEdited();
+                              setState(() {
+                                _pickedImage = null;
+                                _attachmentId = null;
+                                _imageError = null;
+                              });
+                            },
                           ),
                         ],
                       ),
                     ),
+                  if (_imageError != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      _imageError!,
+                      style: const TextStyle(
+                        fontFamily: 'IBM Plex Sans Arabic',
+                        fontSize: 13,
+                        color: Color(0xFFDC2626),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 32),
 
                   // Form-level error banner
@@ -621,8 +905,11 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
                       ),
                       child: Row(
                         children: [
-                          const Icon(Icons.error_outline,
-                              color: Color(0xFFDC2626), size: 20),
+                          const Icon(
+                            Icons.error_outline,
+                            color: Color(0xFFDC2626),
+                            size: 20,
+                          ),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
@@ -650,7 +937,10 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
                         end: Alignment.bottomRight,
                         colors: _selectedDepartmentId == null
                             ? [const Color(0xFFF5F0EA), const Color(0xFFF5F0EA)]
-                            : [const Color(0xFFF26B0F), const Color(0xFFD9480F)],
+                            : [
+                                const Color(0xFFF26B0F),
+                                const Color(0xFFD9480F),
+                              ],
                       ),
                     ),
                     child: Material(
@@ -756,7 +1046,11 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
             const SizedBox(height: 8),
             TextButton.icon(
               onPressed: _loadDepartments,
-              icon: const Icon(Icons.refresh, color: Color(0xFFC2410C), size: 18),
+              icon: const Icon(
+                Icons.refresh,
+                color: Color(0xFFC2410C),
+                size: 18,
+              ),
               label: const Text(
                 'إعادة المحاولة',
                 style: TextStyle(

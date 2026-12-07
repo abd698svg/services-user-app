@@ -146,6 +146,9 @@ Future<RouteLog> launch(
 
   final log = RouteLog();
   await tester.pumpWidget(MaterialApp(
+    // A fresh key forces a brand-new Navigator every time. Without it, calling
+    // launch() twice in one test reuses the old navigator (and its old route).
+    key: UniqueKey(),
     navigatorObservers: [log],
     initialRoute: '/under_test',
     onGenerateInitialRoutes: (_) => [

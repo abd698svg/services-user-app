@@ -140,4 +140,33 @@ class Api {
     await expireSession(context);
     return true;
   }
+
+  /// Uploads a file as multipart data using the contract's standard headers.
+  static Future<http.Response> upload(
+    String path, {
+    required String field,
+    required String filePath,
+    String? filename,
+    Map<String, String>? headers,
+  }) async {
+    final token = await readToken();
+    if (token == null) throw const SessionExpired();
+
+    final request = http.MultipartRequest('POST', uri(path));
+    request.headers.addAll({
+      'Accept': 'application/json',
+      'Accept-Language': language,
+      'Authorization': 'Bearer $token',
+      ...?headers,
+    });
+
+    request.files.add(await http.MultipartFile.fromPath(
+      field,
+      filePath,
+      filename: filename,
+    ));
+
+    final streamed = await request.send();
+    return await http.Response.fromStream(streamed);
+  }
 }

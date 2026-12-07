@@ -1,7 +1,7 @@
 // Unit tests for lib/core/helpers.dart (localized, fieldErrors, messageForCode).
 import 'package:flutter_test/flutter_test.dart';
 
-import 'support/core.dart';
+import 'core.dart';
 
 final _arabic = RegExp(r'[\u0600-\u06FF]');
 

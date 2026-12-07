@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:university_services/core/api.dart';
 import 'package:university_services/core/helpers.dart';
@@ -26,15 +29,30 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   @override
   void initState() {
     super.initState();
-    _currentPasswordController.addListener(_clearFieldErrors);
-    _newPasswordController.addListener(_clearFieldErrors);
-    _confirmPasswordController.addListener(_clearFieldErrors);
+    _currentPasswordController.addListener(_onCurrentPasswordChanged);
+    _newPasswordController.addListener(_onNewPasswordChanged);
+    _confirmPasswordController.addListener(_onConfirmPasswordChanged);
   }
 
-  void _clearFieldErrors() {
-    if (_fieldErrors.isNotEmpty) {
-      setState(() => _fieldErrors = {});
-    }
+  void _onCurrentPasswordChanged() {
+    if (!mounted) return;
+    setState(() {
+      _fieldErrors = {..._fieldErrors}..remove('current_password');
+    });
+  }
+
+  void _onNewPasswordChanged() {
+    if (!mounted) return;
+    setState(() {
+      _fieldErrors = {..._fieldErrors}..remove('password');
+    });
+  }
+
+  void _onConfirmPasswordChanged() {
+    if (!mounted) return;
+    setState(() {
+      _fieldErrors = {..._fieldErrors}..remove('password_confirmation');
+    });
   }
 
   @override
@@ -51,6 +69,8 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       _confirmPasswordController.text.isNotEmpty;
 
   Future<void> _handleUpdate() async {
+    if (!mounted) return;
+
     setState(() {
       _errorMessage = null;
       _fieldErrors = {};
@@ -68,7 +88,8 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
           'password': _newPasswordController.text,
           'password_confirmation': _confirmPasswordController.text,
         },
-      );
+      ).timeout(const Duration(seconds: 10));
+
       if (!mounted) return;
       if (await Api.handleUnauthorized(context, response)) return;
 
@@ -81,29 +102,53 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       }
 
       final code = Api.errorCode(response);
+      final data = Api.decode(response);
+
       if (response.statusCode == 422) {
+        final errors = fieldErrors(data);
         setState(() {
-          _fieldErrors = fieldErrors(Api.decode(response));
+          _fieldErrors = errors;
+          if (!errors.containsKey('current_password') &&
+              !errors.containsKey('password') &&
+              !errors.containsKey('password_confirmation')) {
+            _errorMessage = messageForCode(code, fallback: data['message']?.toString());
+          }
           _isSaving = false;
         });
         return;
       }
 
       setState(() {
-        if (response.statusCode == 429) {
+        if (response.statusCode == 403) {
+          _errorMessage = messageForCode(code);
+        } else if (response.statusCode == 429) {
           final seconds = Api.retryAfterSeconds(response);
           _errorMessage = seconds == null
               ? messageForCode(code)
               : 'محاولات كثيرة، يرجى الانتظار $seconds ثانية.';
         } else if (response.statusCode == 500) {
-          _errorMessage = 'حدث خطأ في الخادم، حاول لاحقاً.';
+          _errorMessage = messageForCode(code);
         } else {
-          _errorMessage = messageForCode(code, fallback: Api.decode(response)['message']?.toString());
+          _errorMessage = messageForCode(code, fallback: data['message']?.toString());
         }
         _isSaving = false;
       });
     } on SessionExpired {
-      if (mounted) await Api.expireSession(context);
+      if (!mounted) return;
+      setState(() => _isSaving = false);
+      await Api.expireSession(context);
+    } on SocketException {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = 'فشل الاتصال بالخادم. يرجى المحاولة مرة أخرى.';
+        _isSaving = false;
+      });
+    } on TimeoutException {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = 'فشل الاتصال بالخادم. يرجى المحاولة مرة أخرى.';
+        _isSaving = false;
+      });
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -118,93 +163,95 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       context: context,
       barrierDismissible: false,
       barrierColor: const Color(0x731C1917),
-      builder: (context) {
-        return Directionality(
-          textDirection: TextDirection.rtl,
-          child: Dialog(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(24),
-            ),
-            backgroundColor: Colors.white,
-            child: Padding(
-              padding: const EdgeInsets.all(24.0),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // 72dp Green Success Circle
-                  Container(
-                    width: 72,
-                    height: 72,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFF16A34A), // success solid
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.check,
-                      color: Colors.white,
-                      size: 36,
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  const Text(
-                    'تم تحديث كلمة المرور',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontFamily: 'IBM Plex Sans Arabic',
-                      fontSize: 20,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFF1C1917),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'تم تغيير كلمة المرور الخاصة بك بنجاح. يمكنك الآن استخدامها عند تسجيل الدخول.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontFamily: 'IBM Plex Sans Arabic',
-                      fontSize: 14,
-                      height: 1.5,
-                      color: Color(0xFF57534E),
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  // OK Button
-                  Container(
-                    width: double.infinity,
-                    height: 52,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(14),
-                      gradient: const LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [Color(0xFFF26B0F), Color(0xFFD9480F)],
+      builder: (dialogContext) {
+        return PopScope(
+          canPop: false,
+          child: Directionality(
+            textDirection: TextDirection.rtl,
+            child: Dialog(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(24),
+              ),
+              backgroundColor: Colors.white,
+              child: Padding(
+                padding: const EdgeInsets.all(24.0),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // 72dp Green Success Circle
+                    Container(
+                      width: 72,
+                      height: 72,
+                      decoration: const BoxDecoration(
+                        color: Color(0xFF16A34A), // success solid
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.check,
+                        color: Colors.white,
+                        size: 36,
                       ),
                     ),
-                    child: Material(
-                      color: Colors.transparent,
-                      child: InkWell(
+                    const SizedBox(height: 20),
+                    const Text(
+                      'تم تحديث كلمة المرور',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontFamily: 'IBM Plex Sans Arabic',
+                        fontSize: 20,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF1C1917),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'تم تغيير كلمة المرور الخاصة بك بنجاح. يمكنك الآن استخدامها عند تسجيل الدخول.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontFamily: 'IBM Plex Sans Arabic',
+                        fontSize: 14,
+                        height: 1.5,
+                        color: Color(0xFF57534E),
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    // OK Button
+                    Container(
+                      width: double.infinity,
+                      height: 52,
+                      decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(14),
-                        onTap: () async {
-                          Navigator.pop(context);
-                          await Api.clearToken();
-                          if (!context.mounted) return;
-                          Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
-                        },
-                        child: const Center(
-                          child: Text(
-                            'حسناً',
-                            style: TextStyle(
-                              fontFamily: 'IBM Plex Sans Arabic',
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white,
+                        gradient: const LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [Color(0xFFF26B0F), Color(0xFFD9480F)],
+                        ),
+                      ),
+                      child: Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(14),
+                          onTap: () {
+                            Navigator.of(dialogContext).pop();
+                            if (!mounted) return;
+                            Navigator.of(context).pushNamedAndRemoveUntil('/login', (route) => false);
+                          },
+                          child: const Center(
+                            child: Text(
+                              'حسناً',
+                              style: TextStyle(
+                                fontFamily: 'IBM Plex Sans Arabic',
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white,
+                              ),
                             ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -389,7 +436,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                           SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              'لأمان حسابك، يرجى اختيار كلمة مرور قوية لا تقل عن 8 أحرف وتحتوي على أرقام ورموز.',
+                              'لأمان حسابك، يرجى اختيار كلمة مرور قوية. في حال عدم استيفائها لمتطلبات النظام ستظهر لك الملاحظات تحت الحقل.',
                               style: TextStyle(
                                 fontFamily: 'IBM Plex Sans Arabic',
                                 fontSize: 14,
@@ -524,19 +571,6 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                         }
                         return null;
                       },
-                    ),
-                    const SizedBox(height: 8),
-                    // Password requirements helper
-                    const Padding(
-                      padding: EdgeInsets.only(right: 4.0),
-                      child: Text(
-                        'يجب أن تكون 8 أحرف على الأقل، وتحتوي على أرقام ورموز.',
-                        style: TextStyle(
-                          fontFamily: 'IBM Plex Sans Arabic',
-                          fontSize: 14,
-                          color: Color(0xFF57534E),
-                        ),
-                      ),
                     ),
                     const SizedBox(height: 16),
 

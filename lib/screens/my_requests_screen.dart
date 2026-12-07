@@ -1,5 +1,8 @@
+import 'dart:async';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import '../core/api.dart';
+import '../core/helpers.dart';
 
 class MyRequestsScreen extends StatefulWidget {
   const MyRequestsScreen({Key? key}) : super(key: key);
@@ -13,6 +16,12 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
   bool _isLoading = true;
   bool _hasError = false;
   List<Map<String, dynamic>> _allRequests = [];
+  int _requestSeq = 0;
+
+  int _currentPage = 1;
+  int _lastPage = 1;
+  bool _isLoadingMore = false;
+  bool _loadMoreFailed = false;
 
   @override
   void initState() {
@@ -20,38 +29,52 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
     _fetchRequests();
   }
 
+  String? get _groupParam => _selectedFilter == 1 ? 'active' : _selectedFilter == 2 ? 'completed' : null;
+
+  Map<String, dynamic> _mapItem(dynamic item) {
+    final department = item['department'] is Map ? item['department'] as Map : const {};
+    final departmentName = localized(department['name'], fallback: 'القسم');
+    final createdAt = item['created_at']?.toString() ?? '';
+    return {
+      'id': item['id'],
+      'title': item['title']?.toString() ?? '',
+      'department': departmentName,
+      'status': item['status']?.toString() ?? '',
+      'date': _formatDate(createdAt),
+    };
+  }
+
   Future<void> _fetchRequests() async {
+    if (!mounted) return;
+    final seq = ++_requestSeq;
     setState(() {
       _isLoading = true;
       _hasError = false;
+      _isLoadingMore = false;
+      _loadMoreFailed = false;
     });
 
     try {
-      final response = await Api.get('/requests');
+      final response = await Api.get('/requests', query: {
+        'page': '1',
+        if (_groupParam != null) 'group': _groupParam!,
+      }).timeout(const Duration(seconds: 10));
 
       if (!mounted) return;
+      if (seq != _requestSeq) return;
       if (await Api.handleUnauthorized(context, response)) return;
 
       if (response.statusCode == 200) {
         final data = Api.decode(response);
         final items = (data['data'] as List?) ?? const [];
+        final meta = data['meta'] is Map ? data['meta'] as Map : const {};
 
         if (mounted) {
           setState(() {
-            _allRequests = items.map<Map<String, dynamic>>((item) {
-              final status = _displayStatus(item['status']?.toString() ?? 'new');
-              final department = (item['department'] as Map<String, dynamic>?) ?? {};
-              final departmentName = ((department['name'] as Map<String, dynamic>?) ?? {'ar': 'القسم'} )['ar'] ?? 'القسم';
-              final createdAt = item['created_at']?.toString() ?? '';
-              return {
-                'id': item['id'],
-                'title': item['title'] ?? '',
-                'department': departmentName,
-                'status': status,
-                'date': _formatDate(createdAt),
-                'rawStatus': item['status']?.toString() ?? 'new',
-              };
-            }).toList();
+            _allRequests = items.map((i) => _mapItem(i)).toList();
+            _currentPage = meta['current_page'] is int ? meta['current_page'] : 1;
+            _lastPage = meta['last_page'] is int ? meta['last_page'] : 1;
+            _loadMoreFailed = false;
             _isLoading = false;
           });
         }
@@ -66,7 +89,24 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
       }
     } on SessionExpired {
       if (mounted) await Api.expireSession(context);
+    } on SocketException {
+      if (seq != _requestSeq) return;
+      if (mounted) {
+        setState(() {
+          _hasError = true;
+          _isLoading = false;
+        });
+      }
+    } on TimeoutException {
+      if (seq != _requestSeq) return;
+      if (mounted) {
+        setState(() {
+          _hasError = true;
+          _isLoading = false;
+        });
+      }
     } catch (_) {
+      if (seq != _requestSeq) return;
       if (mounted) {
         setState(() {
           _hasError = true;
@@ -76,38 +116,91 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
     }
   }
 
-  String _displayStatus(String status) {
-    switch (status) {
-      case 'new':
-        return 'New';
-      case 'in_progress':
-        return 'In Progress';
-      case 'resolved':
-        return 'Resolved';
-      case 'closed':
-        return 'Closed';
-      default:
-        return 'New';
+  Future<void> _loadMore() async {
+    if (!mounted) return;
+    if (_isLoadingMore || _currentPage >= _lastPage || _isLoading) return;
+
+    final seq = _requestSeq;
+    setState(() {
+      _isLoadingMore = true;
+      _loadMoreFailed = false;
+    });
+
+    try {
+      final response = await Api.get('/requests', query: {
+        'page': '${_currentPage + 1}',
+        if (_groupParam != null) 'group': _groupParam!,
+      }).timeout(const Duration(seconds: 10));
+
+      if (!mounted) return;
+      if (seq != _requestSeq) {
+        if (mounted) setState(() => _isLoadingMore = false);
+        return;
+      }
+      if (await Api.handleUnauthorized(context, response)) {
+        setState(() => _isLoadingMore = false);
+        return;
+      }
+
+      if (response.statusCode == 200) {
+        final data = Api.decode(response);
+        final items = (data['data'] as List?) ?? const [];
+        final meta = data['meta'] is Map ? data['meta'] as Map : const {};
+
+        if (mounted) {
+          setState(() {
+            _allRequests.addAll(items.map((i) => _mapItem(i)));
+            _currentPage = meta['current_page'] is int ? meta['current_page'] : _currentPage + 1;
+            _lastPage = meta['last_page'] is int ? meta['last_page'] : _lastPage;
+            _isLoadingMore = false;
+          });
+        }
+        return;
+      }
+
+      if (mounted) {
+        setState(() {
+          _loadMoreFailed = true;
+          _isLoadingMore = false;
+        });
+      }
+    } on SessionExpired {
+      if (mounted) await Api.expireSession(context);
+    } on SocketException {
+      if (seq != _requestSeq) return;
+      if (mounted) {
+        setState(() {
+          _loadMoreFailed = true;
+          _isLoadingMore = false;
+        });
+      }
+    } on TimeoutException {
+      if (seq != _requestSeq) return;
+      if (mounted) {
+        setState(() {
+          _loadMoreFailed = true;
+          _isLoadingMore = false;
+        });
+      }
+    } catch (_) {
+      if (seq != _requestSeq) return;
+      if (mounted) {
+        setState(() {
+          _loadMoreFailed = true;
+          _isLoadingMore = false;
+        });
+      }
     }
   }
 
   String _formatDate(String iso) {
     if (iso.isEmpty) return '';
     try {
-      final dt = DateTime.parse(iso.replaceAll('Z', ''));
+      final dt = DateTime.parse(iso).toLocal();
       return '${dt.day}/${dt.month}/${dt.year}';
     } catch (_) {
       return iso;
     }
-  }
-
-  List<Map<String, dynamic>> get _filteredRequests {
-    if (_selectedFilter == 1) {
-      return _allRequests.where((req) => req['rawStatus'] != 'resolved' && req['rawStatus'] != 'closed').toList();
-    } else if (_selectedFilter == 2) {
-      return _allRequests.where((req) => req['rawStatus'] == 'resolved' || req['rawStatus'] == 'closed').toList();
-    }
-    return _allRequests;
   }
 
   @override
@@ -160,7 +253,7 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
                     ? _buildSkeletonList()
                     : _hasError
                         ? _buildErrorState()
-                        : _filteredRequests.isEmpty
+                        : _allRequests.isEmpty
                             ? _buildEmptyState()
                             : _buildRequestList(),
               ),
@@ -177,9 +270,11 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
     return Expanded(
       child: GestureDetector(
         onTap: () {
+          if (isSelected) return;
           setState(() {
             _selectedFilter = index;
           });
+          _fetchRequests();
         },
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 10),
@@ -207,17 +302,50 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
   }
 
   Widget _buildRequestList() {
-    return ListView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 20.0),
-      physics: const AlwaysScrollableScrollPhysics(),
-      itemCount: _filteredRequests.length,
-      itemBuilder: (context, index) {
-        final request = _filteredRequests[index];
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 16.0),
-          child: _buildRequestCard(request),
-        );
+    return NotificationListener<ScrollNotification>(
+      onNotification: (n) {
+        if (!_loadMoreFailed && n.metrics.pixels >= n.metrics.maxScrollExtent - 200) {
+          _loadMore();
+        }
+        return false;
       },
+      child: ListView.builder(
+        padding: const EdgeInsets.symmetric(horizontal: 20.0),
+        physics: const AlwaysScrollableScrollPhysics(),
+        itemCount: _allRequests.length + (_currentPage < _lastPage ? 1 : 0),
+        itemBuilder: (context, index) {
+          if (index == _allRequests.length) {
+            if (_loadMoreFailed) {
+              return Center(
+                child: TextButton(
+                  onPressed: _loadMore,
+                  child: const Text(
+                    'إعادة المحاولة',
+                    style: TextStyle(
+                      fontFamily: 'IBM Plex Sans Arabic',
+                      color: Color(0xFFC2410C),
+                    ),
+                  ),
+                ),
+              );
+            }
+            return const Padding(
+              padding: EdgeInsets.symmetric(vertical: 16),
+              child: Center(
+                child: CircularProgressIndicator(
+                  color: Color(0xFFF97316),
+                  strokeWidth: 2,
+                ),
+              ),
+            );
+          }
+          final request = _allRequests[index];
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 16.0),
+            child: _buildRequestCard(request),
+          );
+        },
+      ),
     );
   }
 
@@ -335,41 +463,40 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
     String label;
 
     switch (status) {
-      case 'New':
+      case 'new':
         bgColor = Colors.white;
         textColor = const Color(0xFFC2410C); // orange-700
         borderColor = const Color(0xFFFDBA74); // orange-300
         icon = Icons.fiber_new;
         label = 'جديد';
         break;
-      case 'Under Review':
-        bgColor = const Color(0xFFFFEDD5); // orange-100
-        textColor = const Color(0xFF9A3412); // orange-800
-        borderColor = Colors.transparent;
-        icon = Icons.visibility;
-        label = 'قيد المراجعة';
-        break;
-      case 'In Progress':
+      case 'in_progress':
         bgColor = Colors.transparent; // Handled by gradient
         textColor = Colors.white;
         borderColor = Colors.transparent;
         icon = Icons.autorenew;
         label = 'قيد التنفيذ';
         break;
-      case 'Resolved':
+      case 'resolved':
         bgColor = const Color(0xFFF0FDF4); // success tint
         textColor = const Color(0xFF166534); // success text
         borderColor = Colors.transparent;
         icon = Icons.check_circle;
         label = 'تم الحل';
         break;
-      case 'Closed':
-      default:
+      case 'closed':
         bgColor = const Color(0xFFF5F0EA); // disabled-bg
         textColor = const Color(0xFF57534E); // ink-secondary
         borderColor = Colors.transparent;
         icon = Icons.lock;
         label = 'مغلق';
+        break;
+      default:
+        bgColor = Colors.white;
+        textColor = const Color(0xFF78716C); // ink-muted
+        borderColor = const Color(0xFFE7DDD2);
+        icon = Icons.help_outline;
+        label = 'غير معروف';
         break;
     }
 
@@ -390,7 +517,7 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
       ],
     );
 
-    if (status == 'In Progress') {
+    if (status == 'in_progress') {
       return Container(
         height: 28,
         padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -507,9 +634,7 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
                 width: 200,
                 height: 52,
                 child: ElevatedButton(
-                  onPressed: () {
-                    // Navigate to S07 (New Request)
-                  },
+                  onPressed: () => Navigator.pushNamed(context, '/new_request'),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFFF26B0F),
                     shape: const StadiumBorder(),
@@ -723,4 +848,3 @@ class _CustomBottomNavBar extends StatelessWidget {
     );
   }
 }
-

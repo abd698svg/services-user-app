@@ -1,4 +1,9 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:math';
 import 'package:flutter/material.dart';
+import '../core/api.dart';
+import '../core/helpers.dart';
 
 class ConfirmSubmissionScreen extends StatefulWidget {
   const ConfirmSubmissionScreen({Key? key}) : super(key: key);
@@ -13,42 +18,143 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
   String? _errorMessage;
   String _requestId = '';
 
-  // Mock Data
-  final String _requestTitle = 'مشكلة في الاتصال بشبكة الواي فاي في مبنى كلية الهندسة';
-  final String _targetDepartment = 'IT Support';
+  Map<String, dynamic>? _payload;
+  bool _argsLoaded = false;
+  late String _idempotencyKey = _generateUuid();
+
+  static String _generateUuid() {
+    final random = Random.secure();
+    final bytes = List<int>.generate(16, (i) => random.nextInt(256));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40; // version 4
+    bytes[8] = (bytes[8] & 0x3f) | 0x80; // variant 10xx
+    
+    String hex(int b) => b.toRadixString(16).padLeft(2, '0');
+    return '${hex(bytes[0])}${hex(bytes[1])}${hex(bytes[2])}${hex(bytes[3])}-'
+           '${hex(bytes[4])}${hex(bytes[5])}-'
+           '${hex(bytes[6])}${hex(bytes[7])}-'
+           '${hex(bytes[8])}${hex(bytes[9])}-'
+           '${hex(bytes[10])}${hex(bytes[11])}${hex(bytes[12])}${hex(bytes[13])}'
+           '${hex(bytes[14])}${hex(bytes[15])}';
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_argsLoaded) {
+      final args = ModalRoute.of(context)?.settings.arguments;
+      if (args is Map &&
+          args['title'] is String &&
+          (args['title'] as String).trim().isNotEmpty &&
+          args['description'] is String &&
+          (args['description'] as String).trim().isNotEmpty &&
+          args['department_id'] is int) {
+        _payload = Map<String, dynamic>.from(args);
+      } else {
+        _payload = null;
+        _errorMessage = 'لا توجد بيانات طلب لإرسالها. يرجى إنشاء الطلب من جديد.';
+      }
+      _argsLoaded = true;
+    }
+  }
 
   Future<void> _submitRequest() async {
-    // Close the bottom sheet
-    Navigator.pop(context);
+    if (_isSubmitting || _payload == null) return;
 
     setState(() {
       _isSubmitting = true;
       _errorMessage = null;
     });
 
-    // Simulate API Call
-    await Future.delayed(const Duration(seconds: 2));
+    try {
+      final response = await Api.post(
+        '/requests',
+        body: {
+          'title': _payload!['title'],
+          'description': _payload!['description'],
+          'location': _payload!['location'],
+          'department_id': _payload!['department_id'],
+          'attachment_id': _payload!['attachment_id'],
+        },
+        headers: {'Idempotency-Key': _idempotencyKey},
+      ).timeout(const Duration(seconds: 10));
 
-    // Mock 10% failure rate for demonstration
-    bool isNetworkError = false; // Change to true to test error state
+      if (!mounted) return;
+      if (await Api.handleUnauthorized(context, response)) return;
+      if (!mounted) return;
 
-    if (isNetworkError) {
+      final code = Api.errorCode(response);
+      final body = Api.decode(response);
+
+      if (response.statusCode == 201 || response.statusCode == 200) {
+        final id = body['request']?['id'];
+        if (id == null) {
+          setState(() {
+            _isSubmitting = false;
+            _errorMessage = 'تم استلام الطلب لكن تعذر قراءة رقمه. يمكنك متابعته من صفحة طلباتي.';
+          });
+        } else {
+          setState(() {
+            _requestId = id.toString();
+            _isSuccess = true;
+            _isSubmitting = false;
+          });
+        }
+      } else if (code == 'idempotency_key_reused') {
+        setState(() {
+          _isSubmitting = false;
+          _idempotencyKey = _generateUuid();
+          _errorMessage = messageForCode(code);
+        });
+      } else if (response.statusCode == 422) {
+        final errors = fieldErrors(body);
+        setState(() {
+          _isSubmitting = false;
+          _errorMessage = errors.isNotEmpty
+              ? errors.values.join('\n')
+              : messageForCode(code, fallback: body['message']?.toString());
+        });
+      } else if (response.statusCode == 429) {
+        final seconds = Api.retryAfterSeconds(response);
+        setState(() {
+          _isSubmitting = false;
+          _errorMessage = seconds != null
+              ? 'طلبات كثيرة. يرجى المحاولة بعد $seconds ثانية.'
+              : messageForCode(code);
+        });
+      } else if (response.statusCode >= 500) {
+        setState(() {
+          _isSubmitting = false;
+          _errorMessage = 'تعذر إرسال الطلب. يرجى المحاولة مرة أخرى.';
+        });
+      } else {
+        setState(() {
+          _isSubmitting = false;
+          _errorMessage = messageForCode(code, fallback: body['message']?.toString());
+        });
+      }
+    } on SessionExpired {
+      if (mounted) await Api.expireSession(context);
+    } on SocketException {
       if (mounted) {
         setState(() {
           _isSubmitting = false;
           _errorMessage = 'فشل الاتصال بالخادم. يرجى التحقق من اتصالك بالإنترنت والمحاولة مرة أخرى.';
         });
       }
-      return;
-    }
-
-    // Success
-    if (mounted) {
-      setState(() {
-        _isSubmitting = false;
-        _isSuccess = true;
-        _requestId = '1024'; // Mock generated ID
-      });
+    } on TimeoutException {
+      if (mounted) {
+        setState(() {
+          _isSubmitting = false;
+          _errorMessage = 'فشل الاتصال بالخادم. يرجى التحقق من اتصالك بالإنترنت والمحاولة مرة أخرى.';
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _isSubmitting = false;
+          _errorMessage = 'فشل الاتصال بالخادم. يرجى التحقق من اتصالك بالإنترنت والمحاولة مرة أخرى.';
+        });
+      }
     }
   }
 
@@ -57,7 +163,7 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (context) {
+      builder: (sheetContext) {
         return Directionality(
           textDirection: TextDirection.rtl,
           child: Container(
@@ -109,7 +215,7 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        _requestTitle,
+                        _payload?['title']?.toString() ?? '',
                         style: const TextStyle(
                           fontFamily: 'IBM Plex Sans Arabic',
                           fontSize: 16,
@@ -123,7 +229,7 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
                           const Icon(Icons.business_outlined, size: 16, color: Color(0xFFC2410C)),
                           const SizedBox(width: 4),
                           Text(
-                            'القسم المستهدف: $_targetDepartment',
+                            'القسم المستهدف: ${_payload?['department_name']?.toString() ?? ''}',
                             style: const TextStyle(
                               fontFamily: 'IBM Plex Sans Arabic',
                               fontSize: 14,
@@ -160,7 +266,7 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
                           color: Colors.transparent,
                           child: InkWell(
                             borderRadius: BorderRadius.circular(14),
-                            onTap: () => Navigator.pop(context),
+                            onTap: () => Navigator.of(sheetContext).pop(),
                             child: const Center(
                               child: Text(
                                 'إلغاء',
@@ -193,7 +299,10 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
                           color: Colors.transparent,
                           child: InkWell(
                             borderRadius: BorderRadius.circular(14),
-                            onTap: _submitRequest,
+                            onTap: () {
+                              Navigator.of(sheetContext).pop();
+                              _submitRequest();
+                            },
                             child: const Center(
                               child: Text(
                                 'إرسال الطلب',
@@ -211,7 +320,7 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
                     ),
                   ],
                 ),
-                SizedBox(height: MediaQuery.of(context).padding.bottom),
+                SizedBox(height: MediaQuery.of(sheetContext).padding.bottom),
               ],
             ),
           ),
@@ -252,7 +361,7 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
                 ),
               ),
         body: _isSuccess ? _buildSuccessState() : _buildReviewState(),
-        bottomNavigationBar: (!_isSuccess && !_isSubmitting) ? _buildStickyBottomBar() : null,
+        bottomNavigationBar: !_isSuccess ? _buildStickyBottomBar() : null,
       ),
     );
   }
@@ -337,7 +446,7 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  _requestTitle,
+                  _payload?['title']?.toString() ?? '',
                   style: const TextStyle(
                     fontFamily: 'IBM Plex Sans Arabic',
                     fontSize: 16,
@@ -367,7 +476,7 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
                         border: Border.all(color: const Color(0xFFFED7AA)),
                       ),
                       child: Text(
-                        _targetDepartment,
+                        _payload?['department_name']?.toString() ?? '',
                         style: const TextStyle(
                           fontFamily: 'IBM Plex Sans Arabic',
                           fontSize: 12,
@@ -416,7 +525,7 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
             color: Colors.transparent,
             child: InkWell(
               borderRadius: BorderRadius.circular(14),
-              onTap: _isSubmitting ? null : _showConfirmationSheet,
+              onTap: (_isSubmitting || _payload == null) ? null : _showConfirmationSheet,
               child: Center(
                 child: _isSubmitting
                     ? const SizedBox(
@@ -503,9 +612,8 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
                 color: Colors.transparent,
                 child: InkWell(
                   borderRadius: BorderRadius.circular(14),
-                  onTap: () {
-                    // Navigate to S06 (Request Details)
-                    // Navigator.pushReplacementNamed(context, '/request_details');
+                  onTap: _requestId.isEmpty ? null : () {
+                    Navigator.pushReplacementNamed(context, '/request_details', arguments: _requestId);
                   },
                   child: const Center(
                     child: Text(
@@ -538,8 +646,7 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
                 child: InkWell(
                   borderRadius: BorderRadius.circular(14),
                   onTap: () {
-                    // Navigate to S04 (Home) and clear stack
-                    // Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false);
+                    Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false);
                   },
                   child: const Center(
                     child: Text(

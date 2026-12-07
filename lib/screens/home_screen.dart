@@ -1,4 +1,9 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import '../core/api.dart';
+import '../core/helpers.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({Key? key}) : super(key: key);
@@ -8,40 +13,144 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  final String studentName = 'أحمد';
-  
-  final List  announcements = [
-    {
-      'title': 'بدء التسجيل للفصل الدراسي القادم',
-      'summary': 'نود إعلامكم ببدء فترة التسجيل للفصل الدراسي الربيعي ابتداءً من الأسبوع القادم. يرجى مراجعة موقع الجامعة.',
-      'date': '15 أكتوبر 2023',
-      'isActive': true,
-    },
-    {
-      'title': 'صيانة مجدولة لخدمات تكنولوجيا المعلومات',
-      'summary': 'ستقوم إدارة الدعم الفني بإجراء صيانة دورية للأنظمة يوم الجمعة القادم من الساعة 10 مساءً حتى 2 صباحاً.',
-      'date': '10 أكتوبر 2023',
-      'isActive': true,
-    },
-  ];
+  String _studentName = '';
+  List<Map<String, dynamic>> _departments = [];
+  bool _isLoadingDepartments = true;
+  String? _departmentsError;
 
-  final List  services = [
-    {
-      'name': 'IT Support',
-      'description': 'الدعم الفني، مشاكل الشبكة، والصيانة التقنية.',
-      'icon': Icons.computer_rounded,
-    },
-    {
-      'name': 'Maintenance & Facilities',
-      'description': 'صيانة المرافق، الأعطال الكهربائية، والنظافة.',
-      'icon': Icons.build_rounded,
-    },
-    {
-      'name': 'Student Affairs',
-      'description': 'الاستفسارات الأكاديمية، وثائق التخرج، وشؤون الطلاب.',
-      'icon': Icons.school_rounded,
-    },
-  ];
+  @override
+  void initState() {
+    super.initState();
+    _loadUser();
+    _loadDepartments();
+  }
+
+  IconData _iconForSlug(String slug) {
+    switch (slug) {
+      case 'it_support':
+        return Icons.computer_rounded;
+      case 'maintenance_facilities':
+        return Icons.build_rounded;
+      case 'student_affairs':
+        return Icons.school_rounded;
+      default:
+        return Icons.business_rounded;
+    }
+  }
+
+  String _fallbackDescriptionForSlug(String slug) {
+    switch (slug) {
+      case 'it_support':
+        return 'الدعم الفني، مشاكل الشبكة، والصيانة التقنية.';
+      case 'maintenance_facilities':
+        return 'صيانة المرافق، الأعطال الكهربائية، والنظافة.';
+      case 'student_affairs':
+        return 'الاستفسارات الأكاديمية، وثائق التخرج، وشؤون الطلاب.';
+      default:
+        return '';
+    }
+  }
+
+  Future<void> _loadUser() async {
+    if (!mounted) return;
+    try {
+      final response = await Api.get('/user').timeout(const Duration(seconds: 10));
+      if (!mounted) return;
+      if (await Api.handleUnauthorized(context, response)) return;
+
+      if (response.statusCode == 200) {
+        final data = Api.decode(response);
+        setState(() {
+          _studentName = data['user']?['full_name']?.toString() ?? '';
+        });
+      }
+    } on SessionExpired {
+      if (mounted) await Api.expireSession(context);
+    } catch (_) {
+      // Keep name empty on error per task instructions; silent failure
+    }
+  }
+
+  Future<void> _loadDepartments() async {
+    if (!mounted) return;
+    setState(() {
+      if (_departments.isEmpty) _isLoadingDepartments = true;
+      _departmentsError = null;
+    });
+
+    try {
+      final response = await Api.get('/departments').timeout(const Duration(seconds: 10));
+      if (!mounted) return;
+      if (await Api.handleUnauthorized(context, response)) return;
+
+      if (response.statusCode == 200) {
+        final data = Api.decode(response);
+        final list = data['data'];
+        if (list is List) {
+          setState(() {
+            _departments = list.map((item) {
+              final slug = item['slug']?.toString() ?? '';
+              final serverDesc = item['description']?.toString();
+              return {
+                'slug': slug,
+                'name': localized(item['name'], fallback: 'قسم'),
+                'description': (serverDesc != null && serverDesc.isNotEmpty)
+                    ? serverDesc
+                    : _fallbackDescriptionForSlug(slug),
+                'icon': _iconForSlug(slug),
+              };
+            }).toList();
+            _isLoadingDepartments = false;
+          });
+        } else {
+          setState(() => _isLoadingDepartments = false);
+        }
+      } else {
+        final code = Api.errorCode(response);
+        String message;
+        if (response.statusCode == 429) {
+          final seconds = Api.retryAfterSeconds(response);
+          message = seconds != null
+              ? 'محاولات كثيرة، يرجى الانتظار $seconds ثانية.'
+              : messageForCode(code);
+        } else {
+          final data = Api.decode(response);
+          message = messageForCode(code, fallback: data['message']?.toString());
+        }
+        setState(() {
+          _isLoadingDepartments = false;
+          _departmentsError = message;
+        });
+      }
+    } on SessionExpired {
+      if (mounted) await Api.expireSession(context);
+    } on SocketException {
+      if (mounted) {
+        setState(() {
+          _isLoadingDepartments = false;
+          _departmentsError = 'تعذر تحميل قائمة الخدمات.';
+        });
+      }
+    } on TimeoutException {
+      if (mounted) {
+        setState(() {
+          _isLoadingDepartments = false;
+          _departmentsError = 'تعذر تحميل قائمة الخدمات.';
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _isLoadingDepartments = false;
+          _departmentsError = 'تعذر تحميل قائمة الخدمات.';
+        });
+      }
+    }
+  }
+
+  Future<void> _refresh() async {
+    await Future.wait([_loadUser(), _loadDepartments()]);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -90,319 +199,229 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Divider(color: Color(0xFFF1E7DD), height: 1, thickness: 1),
           ),
         ),
-        body: SingleChildScrollView(
-          padding: const EdgeInsets.only(bottom: 100.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Greeting Section
-              Padding(
-                padding: const EdgeInsets.all(20.0),
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        Color(0xFFFFF7ED),
-                        Color(0xFFFFEDD5),
-                        Color(0xFFFED7AA),
-                      ],
-                    ),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          CircleAvatar(
-                            radius: 20,
-                            backgroundColor: const Color(0xFFF97316),
-                            child: Text(
-                              studentName.substring(0, 1),
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontFamily: 'IBM Plex Sans Arabic',
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              'مرحباً، $studentName',
-                              style: const TextStyle(
-                                fontFamily: 'IBM Plex Sans Arabic',
-                                fontSize: 18,
-                                fontWeight: FontWeight.w600,
-                                color: Color(0xFF1C1917),
-                              ),
-                            ),
-                          ),
+        body: RefreshIndicator(
+          color: const Color(0xFFF97316),
+          onRefresh: _refresh,
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.only(bottom: 100.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Greeting Section
+                Padding(
+                  padding: const EdgeInsets.all(20.0),
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          Color(0xFFFFF7ED),
+                          Color(0xFFFFEDD5),
+                          Color(0xFFFED7AA),
                         ],
                       ),
-                      const SizedBox(height: 12),
-                      const Text(
-                        'قدم مشكلتك أو استفسارك واحصل على مساعدة أولية وتابع الطلب من مكان واحد.',
-                        style: TextStyle(
-                          fontFamily: 'IBM Plex Sans Arabic',
-                          fontSize: 14,
-                          height: 1.5,
-                          color: Color(0xFF57534E),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-
-              // Announcements Section
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20.0),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text(
-                      'الإعلانات',
-                      style: TextStyle(
-                        fontFamily: 'IBM Plex Sans Arabic',
-                        fontSize: 18,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF1C1917),
-                      ),
+                      borderRadius: BorderRadius.circular(20),
                     ),
-                    TextButton(
-                      onPressed: () {},
-                      child: const Text(
-                        'عرض الكل',
-                        style: TextStyle(
-                          fontFamily: 'IBM Plex Sans Arabic',
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFFC2410C),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 8),
-              
-              // Announcements List
-              SizedBox(
-                height: 160,
-                child: ListView.builder(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 20.0),
-                  itemCount: announcements.length,
-                  itemBuilder: (context, index) {
-                    final ann = announcements[index];
-                    final bool isActive = ann['isActive'] as bool;
-                    final String date = ann['date'] as String;
-                    final String title = ann['title'] as String;
-                    final String summary = ann['summary'] as String;
-
-                    return Container(
-                      width: 280,
-                      margin: const EdgeInsets.only(left: 16.0),
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: const Color(0xFFF1E7DD)),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Color(0x0F7C2D12),
-                            blurRadius: 8,
-                            offset: Offset(0, 2),
-                          ),
-                        ],
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                decoration: BoxDecoration(
-                                  color: isActive ? const Color(0xFFF0FDF4) : const Color(0xFFF5F0EA),
-                                  borderRadius: BorderRadius.circular(999),
-                                ),
-                                child: Text(
-                                  isActive ? 'نشط' : 'منتهي',
-                                  style: TextStyle(
-                                    fontFamily: 'IBM Plex Sans Arabic',
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w500,
-                                    color: isActive ? const Color(0xFF166534) : const Color(0xFF57534E),
-                                  ),
-                                ),
-                              ),
-                              Text(
-                                date,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            CircleAvatar(
+                              radius: 20,
+                              backgroundColor: const Color(0xFFF97316),
+                              child: _studentName.isNotEmpty
+                                  ? Text(
+                                      _studentName.substring(0, 1),
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontFamily: 'IBM Plex Sans Arabic',
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    )
+                                  : const Icon(Icons.person, color: Colors.white, size: 20),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                _studentName.isNotEmpty ? 'مرحباً، $_studentName' : 'مرحباً',
                                 style: const TextStyle(
                                   fontFamily: 'IBM Plex Sans Arabic',
-                                  fontSize: 12,
-                                  color: Color(0xFF78716C),
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF1C1917),
                                 ),
                               ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontFamily: 'IBM Plex Sans Arabic',
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                              color: Color(0xFF1C1917),
                             ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        const Text(
+                          'قدم مشكلتك أو استفسارك واحصل على مساعدة أولية وتابع الطلب من مكان واحد.',
+                          style: TextStyle(
+                            fontFamily: 'IBM Plex Sans Arabic',
+                            fontSize: 14,
+                            height: 1.5,
+                            color: Color(0xFF57534E),
                           ),
-                          const SizedBox(height: 4),
-                          Expanded(
-                            child: Text(
-                              summary,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontFamily: 'IBM Plex Sans Arabic',
-                                fontSize: 14,
-                                height: 1.4,
-                                color: Color(0xFF57534E),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+
+                // Our Services Section
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 20.0),
+                  child: Text(
+                    'خدماتنا',
+                    style: TextStyle(
+                      fontFamily: 'IBM Plex Sans Arabic',
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF1C1917),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20.0),
+                  child: _isLoadingDepartments
+                      ? const Center(
+                          child: CircularProgressIndicator(color: Color(0xFFF97316)),
+                        )
+                      : _departmentsError != null
+                          ? Center(
+                              child: Column(
+                                children: [
+                                  Text(
+                                    _departmentsError!,
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      fontFamily: 'IBM Plex Sans Arabic',
+                                      color: Color(0xFF57534E),
+                                    ),
+                                  ),
+                                  TextButton(
+                                    onPressed: _loadDepartments,
+                                    child: const Text(
+                                      'إعادة المحاولة',
+                                      style: TextStyle(
+                                        fontFamily: 'IBM Plex Sans Arabic',
+                                        color: Color(0xFFC2410C),
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-              ),
-              const SizedBox(height: 24),
+                            )
+                          : Column(
+                              children: _departments.map((dept) {
+                                final String name = dept['name'] as String;
+                                final String description = dept['description'] as String;
+                                final IconData icon = dept['icon'] as IconData;
 
-              // Our Services Section
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 20.0),
-                child: Text(
-                  'خدماتنا',
-                  style: TextStyle(
-                    fontFamily: 'IBM Plex Sans Arabic',
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xFF1C1917),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20.0),
-                child: Column(
-                  children: services.map((service) {
-                    final String name = service['name'] as String;
-                    final String description = service['description'] as String;
-                    final IconData icon = service['icon'] as IconData;
-
-                    return Container(
-                      margin: const EdgeInsets.only(bottom: 12.0),
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: const Color(0xFFF1E7DD)),
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 48,
-                            height: 48,
-                            decoration: const BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: Color(0xFFFFEDD5),
-                            ),
-                            child: Icon(
-                              icon,
-                              color: const Color(0xFFC2410C),
-                              size: 24,
-                            ),
-                          ),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  name,
-                                  style: const TextStyle(
-                                    fontFamily: 'IBM Plex Sans Arabic',
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w600,
-                                    color: Color(0xFF1C1917),
+                                return Container(
+                                  margin: const EdgeInsets.only(bottom: 12.0),
+                                  padding: const EdgeInsets.all(16),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(20),
+                                    border: Border.all(color: const Color(0xFFF1E7DD)),
                                   ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  description,
-                                  style: const TextStyle(
-                                    fontFamily: 'IBM Plex Sans Arabic',
-                                    fontSize: 14,
-                                    color: Color(0xFF78716C),
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        width: 48,
+                                        height: 48,
+                                        decoration: const BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          color: Color(0xFFFFEDD5),
+                                        ),
+                                        child: Icon(
+                                          icon,
+                                          color: const Color(0xFFC2410C),
+                                          size: 24,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 16),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              name,
+                                              style: const TextStyle(
+                                                fontFamily: 'IBM Plex Sans Arabic',
+                                                fontSize: 16,
+                                                fontWeight: FontWeight.w600,
+                                                color: Color(0xFF1C1917),
+                                              ),
+                                            ),
+                                            if (description.isNotEmpty) ...[
+                                              const SizedBox(height: 4),
+                                              Text(
+                                                description,
+                                                style: const TextStyle(
+                                                  fontFamily: 'IBM Plex Sans Arabic',
+                                                  fontSize: 14,
+                                                  color: Color(0xFF78716C),
+                                                ),
+                                              ),
+                                            ],
+                                          ],
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                ),
-                              ],
+                                );
+                              }).toList(),
                             ),
-                          ),
-                        ],
-                      ),
-                    );
-                  }).toList(),
                 ),
-              ),
-              const SizedBox(height: 24),
+                const SizedBox(height: 24),
 
-              // How It Works Section
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 20.0),
-                child: Text(
-                  'كيف يعمل؟',
-                  style: TextStyle(
-                    fontFamily: 'IBM Plex Sans Arabic',
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xFF1C1917),
+                // How It Works Section
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 20.0),
+                  child: Text(
+                    'كيف يعمل؟',
+                    style: TextStyle(
+                      fontFamily: 'IBM Plex Sans Arabic',
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF1C1917),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20.0),
-                child: Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: const Color(0xFFF1E7DD)),
-                  ),
-                  child: Column(
-                    children: [
-                      _buildStepItem(1, 'صف طلبك', 'اشرح مشكلتك أو استفسارك بوضوح.'),
-                      _buildStepDivider(),
-                      _buildStepItem(2, 'احصل على مساعدة AI', 'سيقوم النظام بتوجيهك للقسم المناسب.'),
-                      _buildStepDivider(),
-                      _buildStepItem(3, 'تابع طلبك', 'ابقَ على اطلاع بحالة طلبك في أي وقت.'),
-                    ],
+                const SizedBox(height: 12),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20.0),
+                  child: Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: const Color(0xFFF1E7DD)),
+                    ),
+                    child: Column(
+                      children: [
+                        _buildStepItem(1, 'صف طلبك', 'اشرح مشكلتك أو استفسارك بوضوح.'),
+                        _buildStepDivider(),
+                        _buildStepItem(2, 'اختر القسم', 'حدد القسم المسؤول عن طلبك.'),
+                        _buildStepDivider(),
+                        _buildStepItem(3, 'تابع طلبك', 'ابقَ على اطلاع بحالة طلبك في أي وقت.'),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 24),
-            ],
+                const SizedBox(height: 24),
+              ],
+            ),
           ),
         ),
         bottomNavigationBar: const _CustomBottomNavBar(activeTabIndex: 0),
