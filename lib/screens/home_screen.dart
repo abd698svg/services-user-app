@@ -2,11 +2,13 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+
 import '../core/api.dart';
+import '../core/app_theme.dart';
 import '../core/helpers.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({Key? key}) : super(key: key);
+  const HomeScreen({super.key});
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -54,7 +56,8 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _loadUser() async {
     if (!mounted) return;
     try {
-      final response = await Api.get('/user').timeout(const Duration(seconds: 10));
+      final response = await Api.get('/user')
+          .timeout(const Duration(seconds: 10));
       if (!mounted) return;
       if (await Api.handleUnauthorized(context, response)) return;
 
@@ -79,7 +82,8 @@ class _HomeScreenState extends State<HomeScreen> {
     });
 
     try {
-      final response = await Api.get('/departments').timeout(const Duration(seconds: 10));
+      final response = await Api.get('/departments')
+          .timeout(const Duration(seconds: 10));
       if (!mounted) return;
       if (await Api.handleUnauthorized(context, response)) return;
 
@@ -157,11 +161,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: const Color(0xFFFFFBF7),
         appBar: AppBar(
-          backgroundColor: Colors.white,
-          elevation: 0,
-          scrolledUnderElevation: 0,
           title: Row(
             mainAxisAlignment: MainAxisAlignment.start,
             children: [
@@ -173,34 +173,25 @@ class _HomeScreenState extends State<HomeScreen> {
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: [Color(0xFFF26B0F), Color(0xFFD9480F)],
+                    colors: [AppColors.statusInProgress, AppColors.primaryDark],
                   ),
                 ),
                 child: const Icon(
                   Icons.assignment_turned_in_rounded,
                   size: 18,
-                  color: Colors.white,
+                  color: AppColors.surface,
                 ),
               ),
               const SizedBox(width: 8),
-              const Text(
+              Text(
                 'Smart Service Request',
-                style: TextStyle(
-                  fontFamily: 'IBM Plex Sans Arabic',
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: Color(0xFF1C1917),
-                ),
+                style: Theme.of(context).textTheme.titleMedium
+                    ?.copyWith(fontWeight: FontWeight.w700),
               ),
             ],
           ),
-          bottom: const PreferredSize(
-            preferredSize: Size.fromHeight(1),
-            child: Divider(color: Color(0xFFF1E7DD), height: 1, thickness: 1),
-          ),
         ),
         body: RefreshIndicator(
-          color: const Color(0xFFF97316),
           onRefresh: _refresh,
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
@@ -219,12 +210,12 @@ class _HomeScreenState extends State<HomeScreen> {
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                         colors: [
-                          Color(0xFFFFF7ED),
-                          Color(0xFFFFEDD5),
-                          Color(0xFFFED7AA),
+                          AppColors.primarySoft,
+                          AppColors.priorityMedium,
+                          AppColors.priorityHigh,
                         ],
                       ),
-                      borderRadius: BorderRadius.circular(20),
+                      borderRadius: BorderRadius.circular(AppRadius.card),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -233,28 +224,31 @@ class _HomeScreenState extends State<HomeScreen> {
                           children: [
                             CircleAvatar(
                               radius: 20,
-                              backgroundColor: const Color(0xFFF97316),
+                              backgroundColor: AppColors.primary,
                               child: _studentName.isNotEmpty
                                   ? Text(
                                       _studentName.substring(0, 1),
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontFamily: 'IBM Plex Sans Arabic',
-                                        fontWeight: FontWeight.bold,
-                                      ),
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodyLarge
+                                          ?.copyWith(
+                                            color: AppColors.surface,
+                                            fontWeight: FontWeight.w700,
+                                          ),
                                     )
-                                  : const Icon(Icons.person, color: Colors.white, size: 20),
+                                  : const Icon(
+                                      Icons.person,
+                                      color: AppColors.surface,
+                                      size: 20,
+                                    ),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
                               child: Text(
-                                _studentName.isNotEmpty ? 'مرحباً، $_studentName' : 'مرحباً',
-                                style: const TextStyle(
-                                  fontFamily: 'IBM Plex Sans Arabic',
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w600,
-                                  color: Color(0xFF1C1917),
-                                ),
+                                _studentName.isNotEmpty
+                                    ? 'مرحباً، $_studentName'
+                                    : 'مرحباً',
+                                style: Theme.of(context).textTheme.titleMedium,
                               ),
                             ),
                           ],
@@ -263,10 +257,9 @@ class _HomeScreenState extends State<HomeScreen> {
                         const Text(
                           'قدم مشكلتك أو استفسارك واحصل على مساعدة أولية وتابع الطلب من مكان واحد.',
                           style: TextStyle(
-                            fontFamily: 'IBM Plex Sans Arabic',
                             fontSize: 14,
                             height: 1.5,
-                            color: Color(0xFF57534E),
+                            color: AppColors.inkMuted,
                           ),
                         ),
                       ],
@@ -277,126 +270,109 @@ class _HomeScreenState extends State<HomeScreen> {
                 // Our Services Section
                 const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 20.0),
-                  child: Text(
-                    'خدماتنا',
-                    style: TextStyle(
-                      fontFamily: 'IBM Plex Sans Arabic',
-                      fontSize: 18,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFF1C1917),
-                    ),
-                  ),
+                  child: Text('خدماتنا'),
                 ),
                 const SizedBox(height: 12),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20.0),
                   child: _isLoadingDepartments
-                      ? const Center(
-                          child: CircularProgressIndicator(color: Color(0xFFF97316)),
-                        )
+                      ? const Center(child: CircularProgressIndicator())
                       : _departmentsError != null
-                          ? Center(
-                              child: Column(
+                      ? Center(
+                          child: Column(
+                            children: [
+                              Text(
+                                _departmentsError!,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  fontFamily: 'IBM Plex Sans Arabic',
+                                  color: Color(0xFF57534E),
+                                ),
+                              ),
+                              TextButton(
+                                onPressed: _loadDepartments,
+                                child: const Text(
+                                  'إعادة المحاولة',
+                                  style: TextStyle(
+                                    fontFamily: 'IBM Plex Sans Arabic',
+                                    color: Color(0xFFC2410C),
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                      : Column(
+                          children: _departments.map((dept) {
+                            final String name = dept['name'] as String;
+                            final String description =
+                                dept['description'] as String;
+                            final IconData icon = dept['icon'] as IconData;
+
+                            return Container(
+                              margin: const EdgeInsets.only(bottom: 12.0),
+                              padding: const EdgeInsets.all(16),
+                              decoration: BoxDecoration(
+                                color: AppColors.surface,
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.card,
+                                ),
+                                border: const Border.fromBorderSide(
+                                  AppBorders.outline,
+                                ),
+                              ),
+                              child: Row(
                                 children: [
-                                  Text(
-                                    _departmentsError!,
-                                    textAlign: TextAlign.center,
-                                    style: const TextStyle(
-                                      fontFamily: 'IBM Plex Sans Arabic',
-                                      color: Color(0xFF57534E),
+                                  Container(
+                                    width: 48,
+                                    height: 48,
+                                    decoration: const BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: AppColors.primarySoft,
+                                    ),
+                                    child: Icon(
+                                      icon,
+                                      color: AppColors.statusNew,
+                                      size: 24,
                                     ),
                                   ),
-                                  TextButton(
-                                    onPressed: _loadDepartments,
-                                    child: const Text(
-                                      'إعادة المحاولة',
-                                      style: TextStyle(
-                                        fontFamily: 'IBM Plex Sans Arabic',
-                                        color: Color(0xFFC2410C),
-                                        fontWeight: FontWeight.w600,
-                                      ),
+                                  const SizedBox(width: 16),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          name,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .titleMedium,
+                                        ),
+                                        if (description.isNotEmpty) ...[
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            description,
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .bodyMedium,
+                                          ),
+                                        ],
+                                      ],
                                     ),
                                   ),
                                 ],
                               ),
-                            )
-                          : Column(
-                              children: _departments.map((dept) {
-                                final String name = dept['name'] as String;
-                                final String description = dept['description'] as String;
-                                final IconData icon = dept['icon'] as IconData;
-
-                                return Container(
-                                  margin: const EdgeInsets.only(bottom: 12.0),
-                                  padding: const EdgeInsets.all(16),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white,
-                                    borderRadius: BorderRadius.circular(20),
-                                    border: Border.all(color: const Color(0xFFF1E7DD)),
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      Container(
-                                        width: 48,
-                                        height: 48,
-                                        decoration: const BoxDecoration(
-                                          shape: BoxShape.circle,
-                                          color: Color(0xFFFFEDD5),
-                                        ),
-                                        child: Icon(
-                                          icon,
-                                          color: const Color(0xFFC2410C),
-                                          size: 24,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 16),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              name,
-                                              style: const TextStyle(
-                                                fontFamily: 'IBM Plex Sans Arabic',
-                                                fontSize: 16,
-                                                fontWeight: FontWeight.w600,
-                                                color: Color(0xFF1C1917),
-                                              ),
-                                            ),
-                                            if (description.isNotEmpty) ...[
-                                              const SizedBox(height: 4),
-                                              Text(
-                                                description,
-                                                style: const TextStyle(
-                                                  fontFamily: 'IBM Plex Sans Arabic',
-                                                  fontSize: 14,
-                                                  color: Color(0xFF78716C),
-                                                ),
-                                              ),
-                                            ],
-                                          ],
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                );
-                              }).toList(),
-                            ),
+                            );
+                          }).toList(),
+                        ),
                 ),
                 const SizedBox(height: 24),
 
                 // How It Works Section
                 const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 20.0),
-                  child: Text(
-                    'كيف يعمل؟',
-                    style: TextStyle(
-                      fontFamily: 'IBM Plex Sans Arabic',
-                      fontSize: 18,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFF1C1917),
-                    ),
-                  ),
+                  child: Text('كيف يعمل؟'),
                 ),
                 const SizedBox(height: 12),
                 Padding(
@@ -404,17 +380,29 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: const Color(0xFFF1E7DD)),
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.circular(AppRadius.card),
+                      border: const Border.fromBorderSide(AppBorders.outline),
                     ),
                     child: Column(
                       children: [
-                        _buildStepItem(1, 'صف طلبك', 'اشرح مشكلتك أو استفسارك بوضوح.'),
+                        _buildStepItem(
+                          1,
+                          'صف طلبك',
+                          'اشرح مشكلتك أو استفسارك بوضوح.',
+                        ),
                         _buildStepDivider(),
-                        _buildStepItem(2, 'اختر القسم', 'حدد القسم المسؤول عن طلبك.'),
+                        _buildStepItem(
+                          2,
+                          'اختر القسم',
+                          'حدد القسم المسؤول عن طلبك.',
+                        ),
                         _buildStepDivider(),
-                        _buildStepItem(3, 'تابع طلبك', 'ابقَ على اطلاع بحالة طلبك في أي وقت.'),
+                        _buildStepItem(
+                          3,
+                          'تابع طلبك',
+                          'ابقَ على اطلاع بحالة طلبك في أي وقت.',
+                        ),
                       ],
                     ),
                   ),
@@ -437,16 +425,15 @@ class _HomeScreenState extends State<HomeScreen> {
           width: 32,
           height: 32,
           decoration: const BoxDecoration(
-            color: Color(0xFFFFEDD5),
+            color: AppColors.primarySoft,
             shape: BoxShape.circle,
           ),
           child: Center(
             child: Text(
               '$number',
-              style: const TextStyle(
-                fontFamily: 'IBM Plex Sans Arabic',
-                fontWeight: FontWeight.bold,
-                color: Color(0xFFC2410C),
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                color: AppColors.statusNew,
+                fontWeight: FontWeight.w700,
               ),
             ),
           ),
@@ -456,24 +443,9 @@ class _HomeScreenState extends State<HomeScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  fontFamily: 'IBM Plex Sans Arabic',
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: Color(0xFF1C1917),
-                ),
-              ),
+              Text(title, style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 2),
-              Text(
-                subtitle,
-                style: const TextStyle(
-                  fontFamily: 'IBM Plex Sans Arabic',
-                  fontSize: 14,
-                  color: Color(0xFF57534E),
-                ),
-              ),
+              Text(subtitle, style: Theme.of(context).textTheme.bodyMedium),
             ],
           ),
         ),
@@ -484,11 +456,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildStepDivider() {
     return Padding(
       padding: const EdgeInsets.only(right: 16.0, top: 4, bottom: 4),
-      child: Container(
-        height: 24,
-        width: 2,
-        color: const Color(0xFFFFEDD5),
-      ),
+      child: Container(height: 24, width: 2, color: AppColors.primarySoft),
     );
   }
 }
@@ -496,22 +464,15 @@ class _HomeScreenState extends State<HomeScreen> {
 // Bottom Navigation Bar with Integrated Add Button and Fully Functional Navigation
 class _CustomBottomNavBar extends StatelessWidget {
   final int activeTabIndex;
-  const _CustomBottomNavBar({Key? key, this.activeTabIndex = 0}) : super(key: key);
+  const _CustomBottomNavBar({this.activeTabIndex = 0});
 
   @override
   Widget build(BuildContext context) {
     return Container(
       height: 72 + MediaQuery.of(context).padding.bottom,
       decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: Color(0xFFF1E7DD), width: 1)),
-        boxShadow: [
-          BoxShadow(
-            color: Color(0x1AC2410C),
-            blurRadius: 24,
-            offset: Offset(0, -8),
-          ),
-        ],
+        color: AppColors.surface,
+        border: Border(top: AppBorders.outline),
       ),
       child: Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.of(context).padding.bottom),
@@ -589,38 +550,38 @@ class _CustomBottomNavBar extends StatelessWidget {
     return Expanded(
       child: InkWell(
         onTap: onTap,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-              decoration: BoxDecoration(
-                color: isAction
-                    ? const Color(0xFFFFEDD5)
-                    : (isActive ? const Color(0xFFFFEDD5) : Colors.transparent),
-                borderRadius: BorderRadius.circular(999),
+        splashColor: AppColors.primarySoft,
+        highlightColor: AppColors.primarySoft.withValues(alpha: 0.5),
+        child: SizedBox(
+          height: 72,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                height: 36,
+                constraints: const BoxConstraints(minWidth: 48),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                decoration: BoxDecoration(
+                  color: isActive ? AppColors.primarySoft : Colors.transparent,
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                ),
+                child: Icon(
+                  icon,
+                  size: 24,
+                  color: isActive ? AppColors.ink : AppColors.taupe,
+                ),
               ),
-              child: Icon(
-                icon,
-                size: 24,
-                color: isAction
-                    ? const Color(0xFFF97316)
-                    : (isActive ? const Color(0xFFC2410C) : const Color(0xFF78716C)),
+              const SizedBox(height: 2),
+              Text(
+                label,
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  fontSize: 11,
+                  fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
+                  color: isActive ? AppColors.ink : AppColors.taupe,
+                ),
               ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              style: TextStyle(
-                fontFamily: 'IBM Plex Sans Arabic',
-                fontSize: 11,
-                fontWeight: isActive || isAction ? FontWeight.w700 : FontWeight.w500,
-                color: isAction
-                    ? const Color(0xFFC2410C)
-                    : (isActive ? const Color(0xFFC2410C) : const Color(0xFF78716C)),
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

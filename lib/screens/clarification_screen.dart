@@ -1,9 +1,12 @@
 import 'dart:async';
 import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+
 import '../core/api.dart';
 import '../core/helpers.dart';
+import '../core/app_theme.dart';
 
 class ClarificationScreen extends StatefulWidget {
   const ClarificationScreen({Key? key}) : super(key: key);
@@ -42,7 +45,8 @@ class _ClarificationScreenState extends State<ClarificationScreen> {
     });
 
     try {
-      final response = await Api.get('/departments').timeout(const Duration(seconds: 10));
+      final response = await Api.get('/departments')
+          .timeout(const Duration(seconds: 10));
 
       if (!mounted) return;
       if (await Api.handleUnauthorized(context, response)) return;
@@ -54,20 +58,22 @@ class _ClarificationScreenState extends State<ClarificationScreen> {
           _departments = items
               .where((item) => item['id'] is int)
               .map<Map<String, dynamic>>((item) {
-            final slug = item['slug']?.toString();
-            final serverDesc = item['description'];
-            final description = (serverDesc is String && serverDesc.isNotEmpty)
-                ? serverDesc
-                : _descriptionFallbackForSlug(slug);
+                final slug = item['slug']?.toString();
+                final serverDesc = item['description'];
+                final description =
+                    (serverDesc is String && serverDesc.isNotEmpty)
+                    ? serverDesc
+                    : _descriptionFallbackForSlug(slug);
 
-            return {
-              'id': item['id'],
-              'name': localized(item['name'], fallback: 'القسم'),
-              'slug': slug ?? '',
-              'description': description,
-              'icon': _departmentIconForSlug(slug),
-            };
-          }).toList();
+                return {
+                  'id': item['id'],
+                  'name': localized(item['name'], fallback: 'القسم'),
+                  'slug': slug ?? '',
+                  'description': description,
+                  'icon': _departmentIconForSlug(slug),
+                };
+              })
+              .toList();
           _isLoadingDepartments = false;
         });
       } else {
@@ -79,7 +85,10 @@ class _ClarificationScreenState extends State<ClarificationScreen> {
               ? 'محاولات كثيرة، يرجى الانتظار $seconds ثانية.'
               : messageForCode(code);
         } else {
-          errorMsg = messageForCode(code, fallback: Api.decode(response)['message']?.toString());
+          errorMsg = messageForCode(
+            code,
+            fallback: Api.decode(response)['message']?.toString(),
+          );
         }
         setState(() {
           _isLoadingDepartments = false;
@@ -154,7 +163,9 @@ class _ClarificationScreenState extends State<ClarificationScreen> {
 
     if (_selectedDepartmentId != null) {
       // TODO(ai): when the AI flow exists, use this selection to continue the request submission (contract §9).
-      final dept = _departments.firstWhere((d) => d['id'] == _selectedDepartmentId);
+      final dept = _departments.firstWhere(
+        (d) => d['id'] == _selectedDepartmentId,
+      );
       Navigator.pop(context, {
         'department_id': dept['id'],
         'slug': dept['slug'],
@@ -168,23 +179,16 @@ class _ClarificationScreenState extends State<ClarificationScreen> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: const Color(0xFFFFFBF7),
+        backgroundColor: AppColors.background,
         appBar: AppBar(
-          backgroundColor: Colors.white,
-          elevation: 0,
-          scrolledUnderElevation: 0,
+          backgroundColor: AppColors.surface,
           leading: IconButton(
-            icon: const Icon(Icons.arrow_back, color: Color(0xFF1C1917)),
+            icon: const Icon(Icons.arrow_back, color: AppColors.ink),
             onPressed: () => Navigator.pop(context),
           ),
           title: Text(
             _isClarificationState ? 'توضيح إضافي' : 'اختيار القسم',
-            style: const TextStyle(
-              fontFamily: 'IBM Plex Sans Arabic',
-              fontSize: 22,
-              fontWeight: FontWeight.w600,
-              color: Color(0xFF1C1917),
-            ),
+            style: Theme.of(context).textTheme.titleLarge,
           ),
           centerTitle: true,
           actions: [
@@ -198,22 +202,17 @@ class _ClarificationScreenState extends State<ClarificationScreen> {
                 },
                 child: const Text(
                   'تبديل',
-                  style: TextStyle(
-                    fontFamily: 'IBM Plex Sans Arabic',
-                    fontSize: 12,
-                    color: Color(0xFFC2410C),
-                  ),
+                  style: TextStyle(fontSize: 12, color: AppColors.statusNew),
                 ),
               ),
           ],
-          bottom: const PreferredSize(
-            preferredSize: Size.fromHeight(1),
-            child: Divider(color: Color(0xFFF1E7DD), height: 1, thickness: 1),
-          ),
         ),
         body: SafeArea(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 24.0),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 20.0,
+              vertical: 24.0,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -223,13 +222,13 @@ class _ClarificationScreenState extends State<ClarificationScreen> {
                     children: [
                       Container(
                         padding: const EdgeInsets.all(8),
-                        decoration: const BoxDecoration(
-                          color: Color(0xFFFFF7ED), // orange-50
+                        decoration: BoxDecoration(
+                          color: AppColors.primarySoft, // orange-50
                           shape: BoxShape.circle,
                         ),
                         child: const Icon(
                           Icons.info_outline,
-                          color: Color(0xFFF97316), // orange-500
+                          color: AppColors.primary, // orange-500
                           size: 24,
                         ),
                       ),
@@ -238,10 +237,9 @@ class _ClarificationScreenState extends State<ClarificationScreen> {
                         child: Text(
                           'نحتاج إلى مزيد من المعلومات',
                           style: TextStyle(
-                            fontFamily: 'IBM Plex Sans Arabic',
                             fontSize: 20,
                             fontWeight: FontWeight.w600,
-                            color: Color(0xFF1C1917),
+                            color: AppColors.ink,
                           ),
                         ),
                       ),
@@ -250,24 +248,19 @@ class _ClarificationScreenState extends State<ClarificationScreen> {
                   const SizedBox(height: 16),
                   const Text(
                     'للتوجيه الصحيح، يرجى الإجابة على السؤال التالي:',
-                    style: TextStyle(
-                      fontFamily: 'IBM Plex Sans Arabic',
-                      fontSize: 14,
-                      color: Color(0xFF57534E),
-                    ),
+                    style: TextStyle(fontSize: 14, color: AppColors.inkMuted),
                   ),
                   const SizedBox(height: 16),
                   const Text(
                     'ما هو نوع المشكلة التي تواجهها؟',
                     style: TextStyle(
-                      fontFamily: 'IBM Plex Sans Arabic',
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF1C1917),
+                      color: AppColors.ink,
                     ),
                   ),
                   const SizedBox(height: 12),
-                  
+
                   // Clarification Options
                   ..._clarificationOptions.map((option) {
                     return _buildSelectableCard(
@@ -280,71 +273,81 @@ class _ClarificationScreenState extends State<ClarificationScreen> {
                       },
                     );
                   }),
-                  
+
                   const SizedBox(height: 24),
-                  
+
                   // Additional Details
-                  if (_selectedClarificationOption == 'أخرى' || _selectedClarificationOption != null) ...[
+                  if (_selectedClarificationOption == 'أخرى' ||
+                      _selectedClarificationOption != null) ...[
                     TextFormField(
                       controller: _detailsController,
                       maxLines: 4,
                       minLines: 3,
                       textInputAction: TextInputAction.done,
                       style: const TextStyle(
-                        fontFamily: 'IBM Plex Sans Arabic',
                         fontSize: 16,
-                        color: Color(0xFF1C1917),
+                        color: AppColors.ink,
                       ),
                       decoration: InputDecoration(
                         labelText: 'تفاصيل إضافية (اختياري)',
                         alignLabelWithHint: true,
                         hintText: 'يرجى كتابة أي تفاصيل إضافية قد تساعدنا في فهم طلبك بشكل أفضل.',
                         hintStyle: const TextStyle(
-                          fontFamily: 'IBM Plex Sans Arabic',
                           fontSize: 14,
-                          color: Color(0xFFA8A29E),
+                          color: AppColors.taupe,
                         ),
                         labelStyle: const TextStyle(
-                          fontFamily: 'IBM Plex Sans Arabic',
-                          color: Color(0xFF78716C),
+                          color: AppColors.statusUnknown,
                         ),
                         floatingLabelStyle: const TextStyle(
-                          fontFamily: 'IBM Plex Sans Arabic',
-                          color: Color(0xFFF97316),
+                          color: AppColors.primary,
                         ),
                         filled: true,
                         fillColor: Colors.white,
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 16,
+                        ),
                         border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(color: Color(0xFFE7DDD2), width: 1.5),
+                          borderRadius: BorderRadius.circular(AppRadius.input),
+                          borderSide: BorderSide(
+                            color: AppColors.taupe.withValues(alpha: 0.35),
+                            width: 1.5,
+                          ),
                         ),
                         enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(color: Color(0xFFE7DDD2), width: 1.5),
+                          borderRadius: BorderRadius.circular(AppRadius.input),
+                          borderSide: BorderSide(
+                            color: AppColors.taupe.withValues(alpha: 0.35),
+                            width: 1.5,
+                          ),
                         ),
                         focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(color: Color(0xFFF97316), width: 2),
+                          borderRadius: BorderRadius.circular(AppRadius.input),
+                          borderSide: BorderSide(
+                            color: AppColors.primary,
+                            width: 2,
+                          ),
                         ),
                       ),
                     ),
                     const SizedBox(height: 24),
                   ],
-                  
                 ] else ...[
                   // STATE B: Manual Selection UI
                   Row(
                     children: [
                       Container(
                         padding: const EdgeInsets.all(8),
-                        decoration: const BoxDecoration(
-                          color: Color(0xFFFEF2F2), // error tint
+                        decoration: BoxDecoration(
+                          color: AppColors.error.withValues(
+                            alpha: 0.08,
+                          ), // error tint
                           shape: BoxShape.circle,
                         ),
                         child: const Icon(
                           Icons.warning_amber_rounded,
-                          color: Color(0xFFDC2626), // error
+                          color: AppColors.error, // error
                           size: 24,
                         ),
                       ),
@@ -353,10 +356,9 @@ class _ClarificationScreenState extends State<ClarificationScreen> {
                         child: Text(
                           'تعذر تحديد القسم تلقائياً',
                           style: TextStyle(
-                            fontFamily: 'IBM Plex Sans Arabic',
                             fontSize: 20,
                             fontWeight: FontWeight.w600,
-                            color: Color(0xFF1C1917),
+                            color: AppColors.ink,
                           ),
                         ),
                       ),
@@ -366,19 +368,20 @@ class _ClarificationScreenState extends State<ClarificationScreen> {
                   const Text(
                     'لم نتمكن من تحليل طلبك بشكل كافٍ لتحديد القسم المسؤول. يرجى اختيار القسم الأقرب لطبيعة طلبك يدوياً:',
                     style: TextStyle(
-                      fontFamily: 'IBM Plex Sans Arabic',
                       fontSize: 14,
                       height: 1.5,
-                      color: Color(0xFF57534E),
+                      color: AppColors.inkMuted,
                     ),
                   ),
                   const SizedBox(height: 24),
-                  
+
                   if (_isLoadingDepartments)
                     const Padding(
                       padding: EdgeInsets.symmetric(vertical: 24.0),
                       child: Center(
-                        child: CircularProgressIndicator(color: Color(0xFFF97316)),
+                        child: CircularProgressIndicator(
+                          color: AppColors.primary,
+                        ),
                       ),
                     )
                   else if (_departmentsError != null)
@@ -390,9 +393,8 @@ class _ClarificationScreenState extends State<ClarificationScreen> {
                             _departmentsError!,
                             textAlign: TextAlign.center,
                             style: const TextStyle(
-                              fontFamily: 'IBM Plex Sans Arabic',
                               fontSize: 14,
-                              color: Color(0xFF57534E),
+                              color: AppColors.inkMuted,
                             ),
                           ),
                           const SizedBox(height: 8),
@@ -401,8 +403,7 @@ class _ClarificationScreenState extends State<ClarificationScreen> {
                             child: const Text(
                               'إعادة المحاولة',
                               style: TextStyle(
-                                fontFamily: 'IBM Plex Sans Arabic',
-                                color: Color(0xFFC2410C),
+                                color: AppColors.statusNew,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
@@ -425,7 +426,7 @@ class _ClarificationScreenState extends State<ClarificationScreen> {
                         },
                       );
                     }),
-                  
+
                   const SizedBox(height: 24),
                 ],
 
@@ -439,22 +440,26 @@ class _ClarificationScreenState extends State<ClarificationScreen> {
                         height: 52,
                         decoration: BoxDecoration(
                           color: Colors.white,
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: const Color(0xFFEA580C), width: 1.5), // orange-600
+                          borderRadius: BorderRadius.circular(AppRadius.input),
+                          border: Border.all(
+                            color: AppColors.primaryDark,
+                            width: 1.5,
+                          ), // orange-600
                         ),
                         child: Material(
                           color: Colors.transparent,
                           child: InkWell(
-                            borderRadius: BorderRadius.circular(14),
+                            borderRadius: BorderRadius.circular(
+                              AppRadius.input,
+                            ),
                             onTap: () => Navigator.pop(context),
                             child: const Center(
                               child: Text(
                                 'رجوع',
                                 style: TextStyle(
-                                  fontFamily: 'IBM Plex Sans Arabic',
                                   fontSize: 16,
                                   fontWeight: FontWeight.w700,
-                                  color: Color(0xFFC2410C), // orange-700
+                                  color: AppColors.statusNew, // orange-700
                                 ),
                               ),
                             ),
@@ -469,34 +474,42 @@ class _ClarificationScreenState extends State<ClarificationScreen> {
                       child: Container(
                         height: 52,
                         decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(14),
-                          gradient: LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: (_isClarificationState && _selectedClarificationOption == null) || 
-                                    (!_isClarificationState && _selectedDepartmentId == null)
-                                ? [const Color(0xFFF5F0EA), const Color(0xFFF5F0EA)] // disabled-bg
-                                : [const Color(0xFFF26B0F), const Color(0xFFD9480F)],
-                          ),
+                          borderRadius: BorderRadius.circular(AppRadius.input),
+                          color:
+                              ((_isClarificationState &&
+                                      _selectedClarificationOption == null) ||
+                                  (!_isClarificationState &&
+                                      _selectedDepartmentId == null))
+                              ? AppColors.taupe.withValues(alpha: 0.18)
+                              : AppColors.statusInProgress,
                         ),
                         child: Material(
                           color: Colors.transparent,
                           child: InkWell(
-                            borderRadius: BorderRadius.circular(14),
-                            onTap: ((_isClarificationState && _selectedClarificationOption != null) || 
-                                    (!_isClarificationState && _selectedDepartmentId != null))
+                            borderRadius: BorderRadius.circular(
+                              AppRadius.input,
+                            ),
+                            onTap:
+                                ((_isClarificationState &&
+                                        _selectedClarificationOption != null) ||
+                                    (!_isClarificationState &&
+                                        _selectedDepartmentId != null))
                                 ? _handleContinue
                                 : null,
                             child: Center(
                               child: Text(
                                 'متابعة',
                                 style: TextStyle(
-                                  fontFamily: 'IBM Plex Sans Arabic',
                                   fontSize: 16,
                                   fontWeight: FontWeight.w700,
-                                  color: ((_isClarificationState && _selectedClarificationOption == null) || 
-                                          (!_isClarificationState && _selectedDepartmentId == null))
-                                      ? const Color(0xFFA8A29E) // disabled-text
+                                  color:
+                                      ((_isClarificationState &&
+                                              _selectedClarificationOption ==
+                                                  null) ||
+                                          (!_isClarificationState &&
+                                              _selectedDepartmentId == null))
+                                      ? AppColors
+                                            .taupe // disabled-text
                                       : Colors.white,
                                 ),
                               ),
@@ -527,10 +540,14 @@ class _ClarificationScreenState extends State<ClarificationScreen> {
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFFFFF7ED) : Colors.white, // orange-50
-          borderRadius: BorderRadius.circular(14),
+          color: isSelected ? AppColors.primarySoft : Colors.white, // orange-50
+          borderRadius: BorderRadius.circular(AppRadius.input),
           border: Border.all(
-            color: isSelected ? const Color(0xFFF97316) : const Color(0xFFF1E7DD), // orange-500 vs border-soft
+            color: isSelected
+                ? AppColors.primary
+                : AppColors.taupe.withValues(
+                    alpha: 0.35,
+                  ), // orange-500 vs border-soft
             width: isSelected ? 2 : 1,
           ),
         ),
@@ -543,7 +560,7 @@ class _ClarificationScreenState extends State<ClarificationScreen> {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: isSelected ? const Color(0xFFF97316) : const Color(0xFFA8A29E),
+                  color: isSelected ? AppColors.primary : AppColors.taupe,
                   width: 2,
                 ),
               ),
@@ -552,8 +569,8 @@ class _ClarificationScreenState extends State<ClarificationScreen> {
                       child: Container(
                         width: 10,
                         height: 10,
-                        decoration: const BoxDecoration(
-                          color: Color(0xFFF97316),
+                        decoration: BoxDecoration(
+                          color: AppColors.primary,
                           shape: BoxShape.circle,
                         ),
                       ),
@@ -565,10 +582,9 @@ class _ClarificationScreenState extends State<ClarificationScreen> {
               child: Text(
                 title,
                 style: TextStyle(
-                  fontFamily: 'IBM Plex Sans Arabic',
                   fontSize: 16,
                   fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-                  color: const Color(0xFF1C1917),
+                  color: AppColors.ink,
                 ),
               ),
             ),
@@ -591,10 +607,12 @@ class _ClarificationScreenState extends State<ClarificationScreen> {
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFFFFF7ED) : Colors.white,
-          borderRadius: BorderRadius.circular(14),
+          color: isSelected ? AppColors.primarySoft : Colors.white,
+          borderRadius: BorderRadius.circular(AppRadius.input),
           border: Border.all(
-            color: isSelected ? const Color(0xFFF97316) : const Color(0xFFF1E7DD),
+            color: isSelected
+                ? AppColors.primary
+                : AppColors.taupe.withValues(alpha: 0.35),
             width: isSelected ? 2 : 1,
           ),
         ),
@@ -604,11 +622,11 @@ class _ClarificationScreenState extends State<ClarificationScreen> {
             Container(
               width: 48,
               height: 48,
-              decoration: const BoxDecoration(
-                color: Color(0xFFFFEDD5), // orange-100
+              decoration: BoxDecoration(
+                color: AppColors.primarySoft, // orange-100
                 shape: BoxShape.circle,
               ),
-              child: Icon(icon, color: const Color(0xFFC2410C), size: 24),
+              child: Icon(icon, color: AppColors.statusNew, size: 24),
             ),
             const SizedBox(width: 16),
             // Text
@@ -619,10 +637,11 @@ class _ClarificationScreenState extends State<ClarificationScreen> {
                   Text(
                     title,
                     style: TextStyle(
-                      fontFamily: 'IBM Plex Sans Arabic',
                       fontSize: 16,
-                      fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
-                      color: const Color(0xFF1C1917),
+                      fontWeight: isSelected
+                          ? FontWeight.w700
+                          : FontWeight.w600,
+                      color: AppColors.ink,
                     ),
                   ),
                   if (description != null && description.isNotEmpty) ...[
@@ -630,9 +649,8 @@ class _ClarificationScreenState extends State<ClarificationScreen> {
                     Text(
                       description,
                       style: const TextStyle(
-                        fontFamily: 'IBM Plex Sans Arabic',
                         fontSize: 14,
-                        color: Color(0xFF78716C),
+                        color: AppColors.statusUnknown,
                       ),
                     ),
                   ],
@@ -647,7 +665,7 @@ class _ClarificationScreenState extends State<ClarificationScreen> {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: isSelected ? const Color(0xFFF97316) : const Color(0xFFA8A29E),
+                  color: isSelected ? AppColors.primary : AppColors.taupe,
                   width: 2,
                 ),
               ),
@@ -656,8 +674,8 @@ class _ClarificationScreenState extends State<ClarificationScreen> {
                       child: Container(
                         width: 10,
                         height: 10,
-                        decoration: const BoxDecoration(
-                          color: Color(0xFFF97316),
+                        decoration: BoxDecoration(
+                          color: AppColors.primary,
                           shape: BoxShape.circle,
                         ),
                       ),

@@ -2,7 +2,9 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+
 import '../core/api.dart';
+import '../core/app_theme.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({Key? key}) : super(key: key);
@@ -32,7 +34,8 @@ class _SplashScreenState extends State<SplashScreen> {
     }
 
     try {
-      final response = await Api.get('/user').timeout(const Duration(seconds: 10));
+      final response = await Api.get('/user')
+          .timeout(const Duration(seconds: 10));
       if (!mounted) return;
 
       // Rule 4: Only a 401 may clear the token. handleUnauthorized handles this.
@@ -66,61 +69,47 @@ class _SplashScreenState extends State<SplashScreen> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: const Color(0xFFFFFBF7),
         body: Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              // Animated or Styled Logo Container
-              Container(
-                width: 96,
-                height: 96,
-                decoration: const BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [Color(0xFFF26B0F), Color(0xFFD9480F)],
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Color(0x59EA580C),
-                      blurRadius: 24,
-                      offset: Offset(0, 8),
+              Image.asset(
+                'assets/images/mascot_splash_icon.png',
+                height: 180,
+                errorBuilder: (context, error, stackTrace) => Container(
+                  width: 96,
+                  height: 96,
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [AppColors.primary, AppColors.primaryDark],
                     ),
-                  ],
-                ),
-                child: const Icon(
-                  Icons.assignment_turned_in_rounded,
-                  size: 48,
-                  color: Colors.white,
+                  ),
+                  child: const Icon(
+                    Icons.assignment_turned_in_rounded,
+                    size: 48,
+                    color: AppColors.onPrimary,
+                  ),
                 ),
               ),
               const SizedBox(height: 24),
-              const Text(
+              Text(
                 'Smart Service Request',
-                style: TextStyle(
-                  fontFamily: 'IBM Plex Sans Arabic',
-                  fontSize: 24,
-                  fontWeight: FontWeight.w700,
-                  color: Color(0xFF1C1917),
-                ),
+                style: Theme.of(context).textTheme.headlineMedium,
               ),
               const SizedBox(height: 8),
-              const Text(
+              Text(
                 'نظام طلبات الخدمات الجامعية الذكي',
-                style: TextStyle(
-                  fontFamily: 'IBM Plex Sans Arabic',
-                  fontSize: 14,
-                  color: Color(0xFF57534E),
-                ),
+                style: Theme.of(context).textTheme.bodyMedium,
               ),
               const SizedBox(height: 48),
-              const SizedBox(
+              SizedBox(
                 width: 28,
                 height: 28,
                 child: CircularProgressIndicator(
-                  color: Color(0xFFF97316),
+                  color: Theme.of(context).colorScheme.primary,
                   strokeWidth: 3,
                 ),
               ),

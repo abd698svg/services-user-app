@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../core/api.dart';
 import '../core/helpers.dart';
+import '../core/app_theme.dart';
 
 /// Whether the AI has produced (or can produce) a department suggestion.
 ///
@@ -476,29 +477,22 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: const Color(0xFFFFFBF7),
+        backgroundColor: AppColors.background,
         appBar: AppBar(
-          backgroundColor: Colors.white,
-          elevation: 0,
-          scrolledUnderElevation: 0,
+          backgroundColor: AppColors.surface,
           leading: IconButton(
-            icon: const Icon(Icons.arrow_back, color: Color(0xFF1C1917)),
+            icon: const Icon(Icons.arrow_back, color: AppColors.ink),
             onPressed: () => Navigator.pop(context),
           ),
           title: const Text(
             'طلب جديد',
             style: TextStyle(
-              fontFamily: 'IBM Plex Sans Arabic',
               fontSize: 22,
               fontWeight: FontWeight.w600,
-              color: Color(0xFF1C1917),
+              color: AppColors.ink,
             ),
           ),
           centerTitle: true,
-          bottom: const PreferredSize(
-            preferredSize: Size.fromHeight(1),
-            child: Divider(color: Color(0xFFF1E7DD), height: 1, thickness: 1),
-          ),
         ),
         body: SafeArea(
           child: SingleChildScrollView(
@@ -514,20 +508,18 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
                   const Text(
                     'صف مشكلتك أو استفسارك',
                     style: TextStyle(
-                      fontFamily: 'IBM Plex Sans Arabic',
                       fontSize: 20,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF1C1917),
+                      color: AppColors.ink,
                     ),
                   ),
                   const SizedBox(height: 8),
                   const Text(
                     'سيساعدك فريقنا في توجيه طلبك إلى القسم المختص. يرجى تقديم أكبر قدر من التفاصيل.',
                     style: TextStyle(
-                      fontFamily: 'IBM Plex Sans Arabic',
                       fontSize: 14,
                       height: 1.5,
-                      color: Color(0xFF57534E),
+                      color: AppColors.inkMuted,
                     ),
                   ),
                   const SizedBox(height: 24),
@@ -537,22 +529,16 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
                     controller: _titleController,
                     onChanged: (_) => _payloadEdited('title'),
                     textInputAction: TextInputAction.next,
-                    style: const TextStyle(
-                      fontFamily: 'IBM Plex Sans Arabic',
-                      fontSize: 16,
-                      color: Color(0xFF1C1917),
-                    ),
+                    style: const TextStyle(fontSize: 16, color: AppColors.ink),
                     decoration: InputDecoration(
                       labelText: 'عنوان الطلب',
                       errorText: _fieldErrors['title'],
                       hintText: 'مثال: مشكلة في الاتصال بالشبكة',
                       labelStyle: const TextStyle(
-                        fontFamily: 'IBM Plex Sans Arabic',
-                        color: Color(0xFF78716C),
+                        color: AppColors.statusUnknown,
                       ),
                       floatingLabelStyle: const TextStyle(
-                        fontFamily: 'IBM Plex Sans Arabic',
-                        color: Color(0xFFF97316),
+                        color: AppColors.primary,
                       ),
                       filled: true,
                       fillColor: Colors.white,
@@ -561,30 +547,30 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
                         vertical: 18,
                       ),
                       border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: const BorderSide(
-                          color: Color(0xFFE7DDD2),
+                        borderRadius: BorderRadius.circular(AppRadius.input),
+                        borderSide: BorderSide(
+                          color: AppColors.taupe.withValues(alpha: 0.35),
                           width: 1.5,
                         ),
                       ),
                       enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: const BorderSide(
-                          color: Color(0xFFE7DDD2),
+                        borderRadius: BorderRadius.circular(AppRadius.input),
+                        borderSide: BorderSide(
+                          color: AppColors.taupe.withValues(alpha: 0.35),
                           width: 1.5,
                         ),
                       ),
                       focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: const BorderSide(
-                          color: Color(0xFFF97316),
+                        borderRadius: BorderRadius.circular(AppRadius.input),
+                        borderSide: BorderSide(
+                          color: AppColors.primary,
                           width: 2,
                         ),
                       ),
                       errorBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: const BorderSide(
-                          color: Color(0xFFDC2626),
+                        borderRadius: BorderRadius.circular(AppRadius.input),
+                        borderSide: BorderSide(
+                          color: AppColors.error,
                           width: 2,
                         ),
                       ),
@@ -602,28 +588,21 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
                     maxLines: 6,
                     minLines: 4,
                     textInputAction: TextInputAction.newline,
-                    style: const TextStyle(
-                      fontFamily: 'IBM Plex Sans Arabic',
-                      fontSize: 16,
-                      color: Color(0xFF1C1917),
-                    ),
+                    style: const TextStyle(fontSize: 16, color: AppColors.ink),
                     decoration: InputDecoration(
                       labelText: 'وصف المشكلة أو الاستفسار',
                       errorText: _fieldErrors['description'],
                       alignLabelWithHint: true,
                       hintText: 'يرجى وصف ما حدث، ومتى بدأ، وأين يقع المكان. كلما زادت التفاصيل، كان التوجيه أدق.',
                       hintStyle: const TextStyle(
-                        fontFamily: 'IBM Plex Sans Arabic',
                         fontSize: 14,
-                        color: Color(0xFFA8A29E),
+                        color: AppColors.taupe,
                       ),
                       labelStyle: const TextStyle(
-                        fontFamily: 'IBM Plex Sans Arabic',
-                        color: Color(0xFF78716C),
+                        color: AppColors.statusUnknown,
                       ),
                       floatingLabelStyle: const TextStyle(
-                        fontFamily: 'IBM Plex Sans Arabic',
-                        color: Color(0xFFF97316),
+                        color: AppColors.primary,
                       ),
                       filled: true,
                       fillColor: Colors.white,
@@ -632,30 +611,30 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
                         vertical: 16,
                       ),
                       border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: const BorderSide(
-                          color: Color(0xFFE7DDD2),
+                        borderRadius: BorderRadius.circular(AppRadius.input),
+                        borderSide: BorderSide(
+                          color: AppColors.taupe.withValues(alpha: 0.35),
                           width: 1.5,
                         ),
                       ),
                       enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: const BorderSide(
-                          color: Color(0xFFE7DDD2),
+                        borderRadius: BorderRadius.circular(AppRadius.input),
+                        borderSide: BorderSide(
+                          color: AppColors.taupe.withValues(alpha: 0.35),
                           width: 1.5,
                         ),
                       ),
                       focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: const BorderSide(
-                          color: Color(0xFFF97316),
+                        borderRadius: BorderRadius.circular(AppRadius.input),
+                        borderSide: BorderSide(
+                          color: AppColors.primary,
                           width: 2,
                         ),
                       ),
                       errorBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: const BorderSide(
-                          color: Color(0xFFDC2626),
+                        borderRadius: BorderRadius.circular(AppRadius.input),
+                        borderSide: BorderSide(
+                          color: AppColors.error,
                           width: 2,
                         ),
                       ),
@@ -670,16 +649,15 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
                       Icon(
                         Icons.auto_awesome,
                         size: 14,
-                        color: Color(0xFFF97316),
+                        color: AppColors.primary,
                       ),
                       SizedBox(width: 4),
                       Expanded(
                         child: Text(
                           'سنحاول تحديد القسم المناسب تلقائياً بناءً على وصفك.',
                           style: TextStyle(
-                            fontFamily: 'IBM Plex Sans Arabic',
                             fontSize: 12,
-                            color: Color(0xFF78716C),
+                            color: AppColors.statusUnknown,
                           ),
                         ),
                       ),
@@ -692,23 +670,17 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
                     controller: _locationController,
                     onChanged: (_) => _payloadEdited('location'),
                     textInputAction: TextInputAction.done,
-                    style: const TextStyle(
-                      fontFamily: 'IBM Plex Sans Arabic',
-                      fontSize: 16,
-                      color: Color(0xFF1C1917),
-                    ),
+                    style: const TextStyle(fontSize: 16, color: AppColors.ink),
                     decoration: InputDecoration(
                       labelText: 'الموقع (اختياري)',
                       errorText: _fieldErrors['location'],
                       hintText:
                           'مثال: مبنى كلية الهندسة، الطابق الثاني، مختبر 204',
                       labelStyle: const TextStyle(
-                        fontFamily: 'IBM Plex Sans Arabic',
-                        color: Color(0xFF78716C),
+                        color: AppColors.statusUnknown,
                       ),
                       floatingLabelStyle: const TextStyle(
-                        fontFamily: 'IBM Plex Sans Arabic',
-                        color: Color(0xFFF97316),
+                        color: AppColors.primary,
                       ),
                       filled: true,
                       fillColor: Colors.white,
@@ -718,26 +690,26 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
                       ),
                       prefixIcon: const Icon(
                         Icons.location_on_outlined,
-                        color: Color(0xFF78716C),
+                        color: AppColors.statusUnknown,
                       ),
                       border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: const BorderSide(
-                          color: Color(0xFFE7DDD2),
+                        borderRadius: BorderRadius.circular(AppRadius.input),
+                        borderSide: BorderSide(
+                          color: AppColors.taupe.withValues(alpha: 0.35),
                           width: 1.5,
                         ),
                       ),
                       enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: const BorderSide(
-                          color: Color(0xFFE7DDD2),
+                        borderRadius: BorderRadius.circular(AppRadius.input),
+                        borderSide: BorderSide(
+                          color: AppColors.taupe.withValues(alpha: 0.35),
                           width: 1.5,
                         ),
                       ),
                       focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: const BorderSide(
-                          color: Color(0xFFF97316),
+                        borderRadius: BorderRadius.circular(AppRadius.input),
+                        borderSide: BorderSide(
+                          color: AppColors.primary,
                           width: 2,
                         ),
                       ),
@@ -758,10 +730,9 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
                   const Text(
                     'إرفاق صورة (اختياري)',
                     style: TextStyle(
-                      fontFamily: 'IBM Plex Sans Arabic',
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF1C1917),
+                      color: AppColors.ink,
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -772,10 +743,10 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
                         width: double.infinity,
                         height: 100,
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFFF7ED),
-                          borderRadius: BorderRadius.circular(14),
+                          color: AppColors.primarySoft,
+                          borderRadius: BorderRadius.circular(AppRadius.input),
                           border: Border.all(
-                            color: const Color(0xFFFED7AA),
+                            color: AppColors.priorityHigh,
                             width: 1.5,
                           ),
                         ),
@@ -785,15 +756,14 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
                             Icon(
                               Icons.add_photo_alternate_outlined,
                               size: 32,
-                              color: Color(0xFFC2410C),
+                              color: AppColors.statusNew,
                             ),
                             SizedBox(height: 8),
                             Text(
                               'اضغط لاختيار صورة من جهازك',
                               style: TextStyle(
-                                fontFamily: 'IBM Plex Sans Arabic',
                                 fontSize: 14,
-                                color: Color(0xFFC2410C),
+                                color: AppColors.statusNew,
                                 fontWeight: FontWeight.w500,
                               ),
                             ),
@@ -806,8 +776,10 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
                         color: Colors.white,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: const Color(0xFFF1E7DD)),
+                        borderRadius: BorderRadius.circular(AppRadius.input),
+                        border: Border.all(
+                          color: AppColors.taupe.withValues(alpha: 0.35),
+                        ),
                       ),
                       child: Row(
                         children: [
@@ -815,7 +787,7 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
                             width: 60,
                             height: 60,
                             decoration: BoxDecoration(
-                              color: const Color(0xFFF5F0EA),
+                              color: AppColors.taupe.withValues(alpha: 0.18),
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: ClipRRect(
@@ -826,7 +798,7 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
                                 errorBuilder: (context, error, stackTrace) =>
                                     const Icon(
                                       Icons.image,
-                                      color: Color(0xFFA8A29E),
+                                      color: AppColors.taupe,
                                     ),
                               ),
                             ),
@@ -838,9 +810,8 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                fontFamily: 'IBM Plex Sans Arabic',
                                 fontSize: 14,
-                                color: Color(0xFF1C1917),
+                                color: AppColors.ink,
                               ),
                             ),
                           ),
@@ -856,9 +827,8 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
                                 child: Text(
                                   label,
                                   style: const TextStyle(
-                                    fontFamily: 'IBM Plex Sans Arabic',
                                     fontSize: 12,
-                                    color: Color(0xFF78716C),
+                                    color: AppColors.statusUnknown,
                                   ),
                                 ),
                               );
@@ -867,7 +837,7 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
                           IconButton(
                             icon: const Icon(
                               Icons.delete_outline,
-                              color: Color(0xFFDC2626),
+                              color: AppColors.error,
                             ),
                             onPressed: () {
                               _payloadEdited();
@@ -886,9 +856,8 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
                     Text(
                       _imageError!,
                       style: const TextStyle(
-                        fontFamily: 'IBM Plex Sans Arabic',
                         fontSize: 13,
-                        color: Color(0xFFDC2626),
+                        color: AppColors.error,
                       ),
                     ),
                   ],
@@ -899,15 +868,17 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFFEF2F2),
-                        border: Border.all(color: const Color(0xFFFCA5A5)),
-                        borderRadius: BorderRadius.circular(14),
+                        color: AppColors.error.withValues(alpha: 0.08),
+                        border: Border.all(
+                          color: AppColors.error.withValues(alpha: 0.35),
+                        ),
+                        borderRadius: BorderRadius.circular(AppRadius.input),
                       ),
                       child: Row(
                         children: [
                           const Icon(
                             Icons.error_outline,
-                            color: Color(0xFFDC2626),
+                            color: AppColors.error,
                             size: 20,
                           ),
                           const SizedBox(width: 8),
@@ -915,9 +886,8 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
                             child: Text(
                               _errorMessage!,
                               style: const TextStyle(
-                                fontFamily: 'IBM Plex Sans Arabic',
                                 fontSize: 14,
-                                color: Color(0xFF991B1B),
+                                color: AppColors.error,
                               ),
                             ),
                           ),
@@ -931,22 +901,15 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
                   Container(
                     height: 52,
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(14),
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: _selectedDepartmentId == null
-                            ? [const Color(0xFFF5F0EA), const Color(0xFFF5F0EA)]
-                            : [
-                                const Color(0xFFF26B0F),
-                                const Color(0xFFD9480F),
-                              ],
-                      ),
+                      borderRadius: BorderRadius.circular(AppRadius.input),
+                      color: _selectedDepartmentId == null
+                          ? AppColors.taupe.withValues(alpha: 0.18)
+                          : AppColors.statusInProgress,
                     ),
                     child: Material(
                       color: Colors.transparent,
                       child: InkWell(
-                        borderRadius: BorderRadius.circular(14),
+                        borderRadius: BorderRadius.circular(AppRadius.input),
                         onTap: (_isLoading || _selectedDepartmentId == null)
                             ? null
                             : _handleContinue,
@@ -963,12 +926,11 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
                               : Text(
                                   'متابعة',
                                   style: TextStyle(
-                                    fontFamily: 'IBM Plex Sans Arabic',
                                     fontSize: 16,
                                     height: 22 / 16,
                                     fontWeight: FontWeight.w700,
                                     color: _selectedDepartmentId == null
-                                        ? const Color(0xFFA8A29E)
+                                        ? AppColors.taupe
                                         : Colors.white,
                                   ),
                                 ),
@@ -996,8 +958,8 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: const Color(0xFFF1E7DD)),
+          borderRadius: BorderRadius.circular(AppRadius.input),
+          border: Border.all(color: AppColors.taupe.withValues(alpha: 0.35)),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -1007,17 +969,13 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
               height: 20,
               child: CircularProgressIndicator(
                 strokeWidth: 2,
-                color: Color(0xFFF97316),
+                color: AppColors.primary,
               ),
             ),
             SizedBox(width: 12),
             Text(
               'جارٍ تجهيز قائمة الأقسام...',
-              style: TextStyle(
-                fontFamily: 'IBM Plex Sans Arabic',
-                fontSize: 14,
-                color: Color(0xFF57534E),
-              ),
+              style: TextStyle(fontSize: 14, color: AppColors.inkMuted),
             ),
           ],
         ),
@@ -1028,35 +986,28 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
       return Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: const Color(0xFFFEF2F2),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: const Color(0xFFFCA5A5)),
+          color: AppColors.error.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(AppRadius.input),
+          border: Border.all(color: AppColors.error.withValues(alpha: 0.35)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               _departmentError!,
-              style: const TextStyle(
-                fontFamily: 'IBM Plex Sans Arabic',
-                fontSize: 14,
-                color: Color(0xFF991B1B),
-              ),
+              style: const TextStyle(fontSize: 14, color: AppColors.error),
             ),
             const SizedBox(height: 8),
             TextButton.icon(
               onPressed: _loadDepartments,
               icon: const Icon(
                 Icons.refresh,
-                color: Color(0xFFC2410C),
+                color: AppColors.statusNew,
                 size: 18,
               ),
               label: const Text(
                 'إعادة المحاولة',
-                style: TextStyle(
-                  fontFamily: 'IBM Plex Sans Arabic',
-                  color: Color(0xFFC2410C),
-                ),
+                style: TextStyle(color: AppColors.statusNew),
               ),
             ),
           ],
@@ -1067,11 +1018,7 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
     if (_departments.isEmpty) {
       return const Text(
         'لا توجد أقسام متاحة حالياً.',
-        style: TextStyle(
-          fontFamily: 'IBM Plex Sans Arabic',
-          fontSize: 14,
-          color: Color(0xFF57534E),
-        ),
+        style: TextStyle(fontSize: 14, color: AppColors.inkMuted),
       );
     }
 
@@ -1080,16 +1027,15 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
       children: [
         Row(
           children: const [
-            Icon(Icons.info_outline, size: 18, color: Color(0xFFF97316)),
+            Icon(Icons.info_outline, size: 18, color: AppColors.primary),
             SizedBox(width: 6),
             Expanded(
               child: Text(
                 'لم نتمكن من تحديد القسم تلقائياً. يرجى اختيار القسم الأقرب لطبيعة طلبك:',
                 style: TextStyle(
-                  fontFamily: 'IBM Plex Sans Arabic',
                   fontSize: 14,
                   height: 1.5,
-                  color: Color(0xFF57534E),
+                  color: AppColors.inkMuted,
                 ),
               ),
             ),
@@ -1101,11 +1047,7 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
             padding: const EdgeInsets.only(bottom: 12),
             child: Text(
               _fieldErrors['department_id']!,
-              style: const TextStyle(
-                fontFamily: 'IBM Plex Sans Arabic',
-                fontSize: 13,
-                color: Color(0xFFDC2626),
-              ),
+              style: const TextStyle(fontSize: 13, color: AppColors.error),
             ),
           ),
         ..._departments.map(_buildDepartmentCard),
@@ -1127,12 +1069,12 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFFFFF7ED) : Colors.white,
-          borderRadius: BorderRadius.circular(14),
+          color: isSelected ? AppColors.primarySoft : Colors.white,
+          borderRadius: BorderRadius.circular(AppRadius.input),
           border: Border.all(
             color: isSelected
-                ? const Color(0xFFF97316)
-                : const Color(0xFFF1E7DD),
+                ? AppColors.primary
+                : AppColors.taupe.withValues(alpha: 0.35),
             width: isSelected ? 2 : 1,
           ),
         ),
@@ -1141,21 +1083,20 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
             Container(
               width: 44,
               height: 44,
-              decoration: const BoxDecoration(
-                color: Color(0xFFFFEDD5),
+              decoration: BoxDecoration(
+                color: AppColors.primarySoft,
                 shape: BoxShape.circle,
               ),
-              child: Icon(icon, color: const Color(0xFFC2410C), size: 22),
+              child: Icon(icon, color: AppColors.statusNew, size: 22),
             ),
             const SizedBox(width: 14),
             Expanded(
               child: Text(
                 dept['name'] as String? ?? '',
                 style: TextStyle(
-                  fontFamily: 'IBM Plex Sans Arabic',
                   fontSize: 16,
                   fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                  color: const Color(0xFF1C1917),
+                  color: AppColors.ink,
                 ),
               ),
             ),
@@ -1165,9 +1106,7 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: isSelected
-                      ? const Color(0xFFF97316)
-                      : const Color(0xFFA8A29E),
+                  color: isSelected ? AppColors.primary : AppColors.taupe,
                   width: 2,
                 ),
               ),
@@ -1176,8 +1115,8 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
                       child: Container(
                         width: 10,
                         height: 10,
-                        decoration: const BoxDecoration(
-                          color: Color(0xFFF97316),
+                        decoration: BoxDecoration(
+                          color: AppColors.primary,
                           shape: BoxShape.circle,
                         ),
                       ),

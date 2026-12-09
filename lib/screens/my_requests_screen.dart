@@ -1,8 +1,11 @@
 import 'dart:async';
 import 'dart:io';
+
 import 'package:flutter/material.dart';
+
 import '../core/api.dart';
 import '../core/helpers.dart';
+import '../core/app_theme.dart';
 
 class MyRequestsScreen extends StatefulWidget {
   const MyRequestsScreen({Key? key}) : super(key: key);
@@ -29,10 +32,16 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
     _fetchRequests();
   }
 
-  String? get _groupParam => _selectedFilter == 1 ? 'active' : _selectedFilter == 2 ? 'completed' : null;
+  String? get _groupParam => _selectedFilter == 1
+      ? 'active'
+      : _selectedFilter == 2
+      ? 'completed'
+      : null;
 
   Map<String, dynamic> _mapItem(dynamic item) {
-    final department = item['department'] is Map ? item['department'] as Map : const {};
+    final department = item['department'] is Map
+        ? item['department'] as Map
+        : const {};
     final departmentName = localized(department['name'], fallback: 'القسم');
     final createdAt = item['created_at']?.toString() ?? '';
     return {
@@ -55,10 +64,10 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
     });
 
     try {
-      final response = await Api.get('/requests', query: {
-        'page': '1',
-        if (_groupParam != null) 'group': _groupParam!,
-      }).timeout(const Duration(seconds: 10));
+      final response = await Api.get(
+        '/requests',
+        query: {'page': '1', if (_groupParam != null) 'group': _groupParam!},
+      ).timeout(const Duration(seconds: 10));
 
       if (!mounted) return;
       if (seq != _requestSeq) return;
@@ -72,7 +81,9 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
         if (mounted) {
           setState(() {
             _allRequests = items.map((i) => _mapItem(i)).toList();
-            _currentPage = meta['current_page'] is int ? meta['current_page'] : 1;
+            _currentPage = meta['current_page'] is int
+                ? meta['current_page']
+                : 1;
             _lastPage = meta['last_page'] is int ? meta['last_page'] : 1;
             _loadMoreFailed = false;
             _isLoading = false;
@@ -127,10 +138,13 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
     });
 
     try {
-      final response = await Api.get('/requests', query: {
-        'page': '${_currentPage + 1}',
-        if (_groupParam != null) 'group': _groupParam!,
-      }).timeout(const Duration(seconds: 10));
+      final response = await Api.get(
+        '/requests',
+        query: {
+          'page': '${_currentPage + 1}',
+          if (_groupParam != null) 'group': _groupParam!,
+        },
+      ).timeout(const Duration(seconds: 10));
 
       if (!mounted) return;
       if (seq != _requestSeq) {
@@ -150,8 +164,12 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
         if (mounted) {
           setState(() {
             _allRequests.addAll(items.map((i) => _mapItem(i)));
-            _currentPage = meta['current_page'] is int ? meta['current_page'] : _currentPage + 1;
-            _lastPage = meta['last_page'] is int ? meta['last_page'] : _lastPage;
+            _currentPage = meta['current_page'] is int
+                ? meta['current_page']
+                : _currentPage + 1;
+            _lastPage = meta['last_page'] is int
+                ? meta['last_page']
+                : _lastPage;
             _isLoadingMore = false;
           });
         }
@@ -208,25 +226,18 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: const Color(0xFFFFFBF7),
+        backgroundColor: AppColors.background,
         appBar: AppBar(
-          backgroundColor: Colors.white,
-          elevation: 0,
-          scrolledUnderElevation: 0,
+          backgroundColor: AppColors.surface,
           title: const Text(
             'طلباتي',
             style: TextStyle(
-              fontFamily: 'IBM Plex Sans Arabic',
               fontSize: 22,
               fontWeight: FontWeight.w600,
-              color: Color(0xFF1C1917),
+              color: AppColors.ink,
             ),
           ),
           centerTitle: true,
-          bottom: const PreferredSize(
-            preferredSize: Size.fromHeight(1),
-            child: Divider(color: Color(0xFFF1E7DD), height: 1, thickness: 1),
-          ),
         ),
         body: Column(
           children: [
@@ -248,14 +259,14 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
             Expanded(
               child: RefreshIndicator(
                 onRefresh: _fetchRequests,
-                color: const Color(0xFFF97316),
+                color: AppColors.primary,
                 child: _isLoading
                     ? _buildSkeletonList()
                     : _hasError
-                        ? _buildErrorState()
-                        : _allRequests.isEmpty
-                            ? _buildEmptyState()
-                            : _buildRequestList(),
+                    ? _buildErrorState()
+                    : _allRequests.isEmpty
+                    ? _buildEmptyState()
+                    : _buildRequestList(),
               ),
             ),
           ],
@@ -279,20 +290,25 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 10),
           decoration: BoxDecoration(
-            color: isSelected ? const Color(0xFFFFEDD5) : Colors.white, // orange-100 vs white
-            borderRadius: BorderRadius.circular(999),
+            color: isSelected
+                ? AppColors.primarySoft
+                : Colors.white, // orange-100 vs white
+            borderRadius: BorderRadius.circular(AppRadius.pill),
             border: Border.all(
-              color: isSelected ? Colors.transparent : const Color(0xFFF1E7DD),
+              color: isSelected
+                  ? Colors.transparent
+                  : AppColors.taupe.withValues(alpha: 0.35),
             ),
           ),
           child: Center(
             child: Text(
               label,
               style: TextStyle(
-                fontFamily: 'IBM Plex Sans Arabic',
                 fontSize: 14,
                 fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-                color: isSelected ? const Color(0xFF9A3412) : const Color(0xFF57534E), // orange-800 vs ink-secondary
+                color: isSelected
+                    ? AppColors.primaryDark
+                    : AppColors.inkMuted, // orange-800 vs ink-secondary
               ),
             ),
           ),
@@ -304,7 +320,8 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
   Widget _buildRequestList() {
     return NotificationListener<ScrollNotification>(
       onNotification: (n) {
-        if (!_loadMoreFailed && n.metrics.pixels >= n.metrics.maxScrollExtent - 200) {
+        if (!_loadMoreFailed &&
+            n.metrics.pixels >= n.metrics.maxScrollExtent - 200) {
           _loadMore();
         }
         return false;
@@ -321,10 +338,7 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
                   onPressed: _loadMore,
                   child: const Text(
                     'إعادة المحاولة',
-                    style: TextStyle(
-                      fontFamily: 'IBM Plex Sans Arabic',
-                      color: Color(0xFFC2410C),
-                    ),
+                    style: TextStyle(color: AppColors.statusNew),
                   ),
                 ),
               );
@@ -333,7 +347,7 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
               padding: EdgeInsets.symmetric(vertical: 16),
               child: Center(
                 child: CircularProgressIndicator(
-                  color: Color(0xFFF97316),
+                  color: AppColors.primary,
                   strokeWidth: 2,
                 ),
               ),
@@ -352,22 +366,19 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
   Widget _buildRequestCard(Map<String, dynamic> request) {
     return InkWell(
       onTap: () {
-        Navigator.pushNamed(context, '/request_details', arguments: request['id'].toString());
+        Navigator.pushNamed(
+          context,
+          '/request_details',
+          arguments: request['id'].toString(),
+        );
       },
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(AppRadius.card),
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: const Color(0xFFF1E7DD)),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x0F7C2D12),
-              blurRadius: 8,
-              offset: Offset(0, 2),
-            ),
-          ],
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          border: Border.all(color: AppColors.taupe.withValues(alpha: 0.35)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -379,10 +390,9 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
                 Text(
                   '#${request['id']}',
                   style: const TextStyle(
-                    fontFamily: 'IBM Plex Sans Arabic',
                     fontSize: 12,
                     fontWeight: FontWeight.w500,
-                    color: Color(0xFFC2410C), // orange-700
+                    color: AppColors.statusNew, // orange-700
                   ),
                 ),
                 _buildStatusBadge(request['status']),
@@ -396,11 +406,10 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
-                fontFamily: 'IBM Plex Sans Arabic',
                 fontSize: 18,
                 height: 1.4,
                 fontWeight: FontWeight.w600,
-                color: Color(0xFF1C1917), // ink
+                color: AppColors.ink, // ink
               ),
             ),
             const SizedBox(height: 16),
@@ -411,27 +420,31 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
               children: [
                 // Department Chip
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFFF7ED), // orange-50
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(color: const Color(0xFFFED7AA)), // orange-200
+                    color: AppColors.primarySoft, // orange-50
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                    border: Border.all(
+                      color: AppColors.priorityHigh,
+                    ), // orange-200
                   ),
                   child: Row(
                     children: [
                       const Icon(
                         Icons.business_outlined,
                         size: 14,
-                        color: Color(0xFFC2410C), // orange-700
+                        color: AppColors.statusNew, // orange-700
                       ),
                       const SizedBox(width: 4),
                       Text(
                         request['department'],
                         style: const TextStyle(
-                          fontFamily: 'IBM Plex Sans Arabic',
                           fontSize: 12,
                           fontWeight: FontWeight.w500,
-                          color: Color(0xFFC2410C),
+                          color: AppColors.statusNew,
                         ),
                       ),
                     ],
@@ -441,10 +454,9 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
                 Text(
                   request['date'],
                   style: const TextStyle(
-                    fontFamily: 'IBM Plex Sans Arabic',
                     fontSize: 12,
                     fontWeight: FontWeight.w500,
-                    color: Color(0xFF78716C), // ink-muted
+                    color: AppColors.statusUnknown, // ink-muted
                   ),
                 ),
               ],
@@ -458,15 +470,15 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
   Widget _buildStatusBadge(String status) {
     Color bgColor;
     Color textColor;
-    Color? borderColor;
+    Color borderColor;
     IconData icon;
     String label;
 
     switch (status) {
       case 'new':
         bgColor = Colors.white;
-        textColor = const Color(0xFFC2410C); // orange-700
-        borderColor = const Color(0xFFFDBA74); // orange-300
+        textColor = AppColors.statusNew; // orange-700
+        borderColor = AppColors.priorityHigh; // orange-300
         icon = Icons.fiber_new;
         label = 'جديد';
         break;
@@ -478,23 +490,23 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
         label = 'قيد التنفيذ';
         break;
       case 'resolved':
-        bgColor = const Color(0xFFF0FDF4); // success tint
-        textColor = const Color(0xFF166534); // success text
+        bgColor = AppColors.success.withValues(alpha: 0.08); // success tint
+        textColor = AppColors.statusResolved; // success text
         borderColor = Colors.transparent;
         icon = Icons.check_circle;
         label = 'تم الحل';
         break;
       case 'closed':
-        bgColor = const Color(0xFFF5F0EA); // disabled-bg
-        textColor = const Color(0xFF57534E); // ink-secondary
+        bgColor = AppColors.taupe.withValues(alpha: 0.18); // disabled-bg
+        textColor = AppColors.inkMuted; // ink-secondary
         borderColor = Colors.transparent;
         icon = Icons.lock;
         label = 'مغلق';
         break;
       default:
         bgColor = Colors.white;
-        textColor = const Color(0xFF78716C); // ink-muted
-        borderColor = const Color(0xFFE7DDD2);
+        textColor = AppColors.statusUnknown; // ink-muted
+        borderColor = AppColors.taupe.withValues(alpha: 0.35);
         icon = Icons.help_outline;
         label = 'غير معروف';
         break;
@@ -508,7 +520,6 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
         Text(
           label,
           style: TextStyle(
-            fontFamily: 'IBM Plex Sans Arabic',
             fontSize: 12,
             fontWeight: FontWeight.w500,
             color: textColor,
@@ -522,12 +533,8 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
         height: 28,
         padding: const EdgeInsets.symmetric(horizontal: 10),
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFFF26B0F), Color(0xFFD9480F)],
-          ),
-          borderRadius: BorderRadius.circular(999),
+          color: AppColors.statusInProgress,
+          borderRadius: BorderRadius.circular(AppRadius.pill),
         ),
         child: Center(child: badgeContent),
       );
@@ -538,8 +545,8 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 10),
       decoration: BoxDecoration(
         color: bgColor,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: borderColor ?? Colors.transparent, width: 1),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        border: Border.all(color: borderColor, width: 1),
       ),
       child: Center(child: badgeContent),
     );
@@ -555,8 +562,8 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
           child: Container(
             height: 152,
             decoration: BoxDecoration(
-              color: const Color(0xFFFFF7ED), // orange-50
-              borderRadius: BorderRadius.circular(20),
+              color: AppColors.primarySoft, // orange-50
+              borderRadius: BorderRadius.circular(AppRadius.card),
             ),
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -570,7 +577,11 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
                   ],
                 ),
                 const SizedBox(height: 16),
-                Container(width: double.infinity, height: 20, color: Colors.white),
+                Container(
+                  width: double.infinity,
+                  height: 20,
+                  color: Colors.white,
+                ),
                 const SizedBox(height: 8),
                 Container(width: 200, height: 20, color: Colors.white),
                 const Spacer(),
@@ -600,34 +611,29 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
               Container(
                 width: 96,
                 height: 96,
-                decoration: const BoxDecoration(
-                  color: Color(0xFFFFF7ED),
+                decoration: BoxDecoration(
+                  color: AppColors.primarySoft,
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(
                   Icons.folder_open_rounded,
                   size: 48,
-                  color: Color(0xFFFDBA74), // orange-300
+                  color: AppColors.priorityHigh, // orange-300
                 ),
               ),
               const SizedBox(height: 24),
               const Text(
                 'لا توجد طلبات',
                 style: TextStyle(
-                  fontFamily: 'IBM Plex Sans Arabic',
                   fontSize: 18,
                   fontWeight: FontWeight.w600,
-                  color: Color(0xFF1C1917),
+                  color: AppColors.ink,
                 ),
               ),
               const SizedBox(height: 8),
               const Text(
                 'لم تقم بإنشاء أي طلبات في هذه الفئة بعد.',
-                style: TextStyle(
-                  fontFamily: 'IBM Plex Sans Arabic',
-                  fontSize: 14,
-                  color: Color(0xFF57534E),
-                ),
+                style: TextStyle(fontSize: 14, color: AppColors.inkMuted),
               ),
               const SizedBox(height: 24),
               SizedBox(
@@ -636,14 +642,13 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
                 child: ElevatedButton(
                   onPressed: () => Navigator.pushNamed(context, '/new_request'),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFF26B0F),
+                    backgroundColor: AppColors.statusInProgress,
                     shape: const StadiumBorder(),
                     elevation: 0,
                   ),
                   child: const Text(
                     'إنشاء طلب جديد',
                     style: TextStyle(
-                      fontFamily: 'IBM Plex Sans Arabic',
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
                       color: Colors.white,
@@ -669,34 +674,29 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
               Container(
                 width: 72,
                 height: 72,
-                decoration: const BoxDecoration(
-                  color: Color(0xFFFEF2F2), // error tint
+                decoration: BoxDecoration(
+                  color: AppColors.error.withValues(alpha: 0.08), // error tint
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(
                   Icons.error_outline,
                   size: 36,
-                  color: Color(0xFFDC2626), // error solid
+                  color: AppColors.error, // error solid
                 ),
               ),
               const SizedBox(height: 24),
               const Text(
                 'فشل تحميل الطلبات',
                 style: TextStyle(
-                  fontFamily: 'IBM Plex Sans Arabic',
                   fontSize: 18,
                   fontWeight: FontWeight.w600,
-                  color: Color(0xFF1C1917),
+                  color: AppColors.ink,
                 ),
               ),
               const SizedBox(height: 8),
               const Text(
                 'حدث خطأ في الاتصال بالخادم. يرجى المحاولة مرة أخرى.',
-                style: TextStyle(
-                  fontFamily: 'IBM Plex Sans Arabic',
-                  fontSize: 14,
-                  color: Color(0xFF57534E),
-                ),
+                style: TextStyle(fontSize: 14, color: AppColors.inkMuted),
               ),
               const SizedBox(height: 24),
               SizedBox(
@@ -705,16 +705,18 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
                 child: OutlinedButton(
                   onPressed: _fetchRequests,
                   style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: Color(0xFFC2410C), width: 1.5),
+                    side: const BorderSide(
+                      color: AppColors.statusNew,
+                      width: 1.5,
+                    ),
                     shape: const StadiumBorder(),
                   ),
                   child: const Text(
                     'إعادة المحاولة',
                     style: TextStyle(
-                      fontFamily: 'IBM Plex Sans Arabic',
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFFC2410C),
+                      color: AppColors.statusNew,
                     ),
                   ),
                 ),
@@ -729,22 +731,16 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
 
 class _CustomBottomNavBar extends StatelessWidget {
   final int activeTabIndex;
-  const _CustomBottomNavBar({Key? key, this.activeTabIndex = 0}) : super(key: key);
+  const _CustomBottomNavBar({Key? key, this.activeTabIndex = 0})
+    : super(key: key);
 
   @override
   Widget build(BuildContext context) {
     return Container(
       height: 72 + MediaQuery.of(context).padding.bottom,
       decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: Color(0xFFF1E7DD), width: 1)),
-        boxShadow: [
-          BoxShadow(
-            color: Color(0x1AC2410C),
-            blurRadius: 24,
-            offset: Offset(0, -8),
-          ),
-        ],
+        color: AppColors.surface,
+        border: Border(top: AppBorders.outline),
       ),
       child: Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.of(context).padding.bottom),
@@ -811,38 +807,38 @@ class _CustomBottomNavBar extends StatelessWidget {
     return Expanded(
       child: InkWell(
         onTap: onTap,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-              decoration: BoxDecoration(
-                color: isAction
-                    ? const Color(0xFFFFEDD5)
-                    : (isActive ? const Color(0xFFFFEDD5) : Colors.transparent),
-                borderRadius: BorderRadius.circular(999),
+        splashColor: AppColors.primarySoft,
+        highlightColor: AppColors.primarySoft.withValues(alpha: 0.5),
+        child: SizedBox(
+          height: 72,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                height: 36,
+                constraints: const BoxConstraints(minWidth: 48),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                decoration: BoxDecoration(
+                  color: isActive ? AppColors.primarySoft : Colors.transparent,
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                ),
+                child: Icon(
+                  icon,
+                  size: 24,
+                  color: isActive ? AppColors.ink : AppColors.taupe,
+                ),
               ),
-              child: Icon(
-                icon,
-                size: 24,
-                color: isAction
-                    ? const Color(0xFFF97316)
-                    : (isActive ? const Color(0xFFC2410C) : const Color(0xFF78716C)),
+              const SizedBox(height: 2),
+              Text(
+                label,
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  fontSize: 11,
+                  fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
+                  color: isActive ? AppColors.ink : AppColors.taupe,
+                ),
               ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              style: TextStyle(
-                fontFamily: 'IBM Plex Sans Arabic',
-                fontSize: 11,
-                fontWeight: isActive || isAction ? FontWeight.w700 : FontWeight.w500,
-                color: isAction
-                    ? const Color(0xFFC2410C)
-                    : (isActive ? const Color(0xFFC2410C) : const Color(0xFF78716C)),
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

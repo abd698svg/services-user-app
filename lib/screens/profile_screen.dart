@@ -2,11 +2,13 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+
 import '../core/api.dart';
+import '../core/app_theme.dart';
 import '../core/helpers.dart';
 
 class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({Key? key}) : super(key: key);
+  const ProfileScreen({super.key});
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -33,7 +35,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     });
 
     try {
-      final response = await Api.get('/user').timeout(const Duration(seconds: 10));
+      final response = await Api.get('/user')
+          .timeout(const Duration(seconds: 10));
       if (!mounted) return;
 
       if (await Api.handleUnauthorized(context, response)) return;
@@ -118,7 +121,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
         return Directionality(
           textDirection: TextDirection.rtl,
           child: Dialog(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(24),
+            ),
             backgroundColor: Colors.white,
             child: Padding(
               padding: const EdgeInsets.all(24.0),
@@ -154,7 +159,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           decoration: BoxDecoration(
                             color: Colors.white,
                             borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: const Color(0xFFE7DDD2), width: 1.5),
+                            border: Border.all(
+                              color: const Color(0xFFE7DDD2),
+                              width: 1.5,
+                            ),
                           ),
                           child: Material(
                             color: Colors.transparent,
@@ -223,35 +231,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: const Color(0xFFFFFBF7),
+        backgroundColor: AppColors.background,
         appBar: AppBar(
-          backgroundColor: Colors.white,
-          elevation: 0,
-          scrolledUnderElevation: 0,
-          title: const Text(
+          title: Text(
             'الملف الشخصي',
-            style: TextStyle(
-              fontFamily: 'IBM Plex Sans Arabic',
-              fontSize: 22,
-              fontWeight: FontWeight.w600,
-              color: Color(0xFF1C1917),
-            ),
-          ),
-          centerTitle: true,
-          bottom: const PreferredSize(
-            preferredSize: Size.fromHeight(1),
-            child: Divider(color: Color(0xFFF1E7DD), height: 1, thickness: 1),
+            style: Theme.of(context).textTheme.headlineMedium
+                ?.copyWith(fontSize: 22),
           ),
         ),
         body: _isLoading
-            ? const Center(
-                child: CircularProgressIndicator(
-                  color: Color(0xFFF97316),
-                  strokeWidth: 3,
-                ),
-              )
+            ? const Center(child: CircularProgressIndicator(strokeWidth: 3))
             : SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 24.0),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20.0,
+                  vertical: 24.0,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
@@ -260,27 +254,33 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         padding: const EdgeInsets.all(12),
                         margin: const EdgeInsets.only(bottom: 20),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFEF2F2),
-                          border: Border.all(color: const Color(0xFFFCA5A5)),
-                          borderRadius: BorderRadius.circular(14),
+                          color: AppColors.error.withValues(alpha: 0.08),
+                          border: const Border.fromBorderSide(
+                            AppBorders.outline,
+                          ),
+                          borderRadius: BorderRadius.circular(AppRadius.input),
                         ),
                         child: Row(
                           children: [
-                            const Icon(Icons.error_outline, color: Color(0xFFDC2626), size: 20),
+                            const Icon(
+                              Icons.error_outline,
+                              color: AppColors.error,
+                              size: 20,
+                            ),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
                                 _errorMessage!,
-                                style: const TextStyle(
-                                  fontFamily: 'IBM Plex Sans Arabic',
-                                  fontSize: 14,
-                                  color: Color(0xFF991B1B),
-                                ),
+                                style: Theme.of(context).textTheme.bodyMedium
+                                    ?.copyWith(color: AppColors.error),
                               ),
                             ),
                             TextButton(
                               onPressed: _fetchUserData,
-                              child: const Text('إعادة المحاولة', style: TextStyle(color: Color(0xFFC2410C))),
+                              child: const Text(
+                                'إعادة المحاولة',
+                                style: TextStyle(color: Color(0xFFC2410C)),
+                              ),
                             ),
                           ],
                         ),
@@ -290,35 +290,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     // Profile Avatar
                     CircleAvatar(
                       radius: 44,
-                      backgroundColor: const Color(0xFFFFEDD5),
+                      backgroundColor: AppColors.primarySoft,
                       child: Text(
                         _userName.isNotEmpty ? _userName.substring(0, 1) : 'U',
-                        style: const TextStyle(
-                          fontFamily: 'IBM Plex Sans Arabic',
-                          fontSize: 32,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFFC2410C),
-                        ),
+                        style: Theme.of(context).textTheme.headlineMedium
+                            ?.copyWith(
+                              fontSize: 32,
+                              color: AppColors.statusNew,
+                            ),
                       ),
                     ),
                     const SizedBox(height: 16),
                     Text(
                       _userName,
-                      style: const TextStyle(
-                        fontFamily: 'IBM Plex Sans Arabic',
-                        fontSize: 20,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF1C1917),
-                      ),
+                      style: Theme.of(context).textTheme.titleLarge,
                     ),
                     const SizedBox(height: 4),
                     Text(
                       _userEmail,
-                      style: const TextStyle(
-                        fontFamily: 'IBM Plex Sans Arabic',
-                        fontSize: 14,
-                        color: Color(0xFF78716C),
-                      ),
+                      style: Theme.of(context).textTheme.bodyMedium,
                     ),
                     const SizedBox(height: 24),
 
@@ -327,9 +317,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       width: double.infinity,
                       padding: const EdgeInsets.all(20),
                       decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: const Color(0xFFF1E7DD)),
+                        color: AppColors.surface,
+                        borderRadius: BorderRadius.circular(AppRadius.card),
+                        border: const Border.fromBorderSide(AppBorders.outline),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -337,10 +327,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           const Text(
                             'المعلومات الأكاديمية',
                             style: TextStyle(
-                              fontFamily: 'IBM Plex Sans Arabic',
                               fontSize: 16,
                               fontWeight: FontWeight.w600,
-                              color: Color(0xFF1C1917),
                             ),
                           ),
                           const SizedBox(height: 16),
@@ -362,55 +350,63 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                       child: Material(
                         type: MaterialType.transparency,
-                        borderRadius: BorderRadius.circular(20),
+                        borderRadius: BorderRadius.circular(AppRadius.card),
                         clipBehavior: Clip.antiAlias,
                         child: Column(
                           children: [
                             ListTile(
-                              leading: const Icon(Icons.edit_outlined, color: Color(0xFF1C1917)),
-                              title: const Text(
+                              leading: const Icon(Icons.edit_outlined),
+                              title: Text(
                                 'تعديل الاسم',
-                                style: TextStyle(
-                                  fontFamily: 'IBM Plex Sans Arabic',
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w500,
-                                  color: Color(0xFF1C1917),
-                                ),
+                                style: Theme.of(context).textTheme.bodyLarge
+                                    ?.copyWith(fontWeight: FontWeight.w500),
                               ),
-                              trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: Color(0xFF78716C)),
+                              trailing: const Icon(
+                                Icons.arrow_forward_ios,
+                                size: 16,
+                                color: AppColors.statusUnknown,
+                              ),
                               onTap: () async {
-                                await Navigator.pushNamed(context, '/edit_profile');
+                                await Navigator.pushNamed(
+                                  context,
+                                  '/edit_profile',
+                                );
                                 _fetchUserData(); // Refresh profile data upon return
                               },
                             ),
                             const Divider(height: 1, color: Color(0xFFF1E7DD)),
                             ListTile(
-                              leading: const Icon(Icons.lock_outline, color: Color(0xFF1C1917)),
-                              title: const Text(
+                              leading: const Icon(Icons.lock_outline),
+                              title: Text(
                                 'تغيير كلمة المرور',
-                                style: TextStyle(
-                                  fontFamily: 'IBM Plex Sans Arabic',
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w500,
-                                  color: Color(0xFF1C1917),
-                                ),
+                                style: Theme.of(context).textTheme.bodyLarge
+                                    ?.copyWith(fontWeight: FontWeight.w500),
                               ),
-                              trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: Color(0xFF78716C)),
+                              trailing: const Icon(
+                                Icons.arrow_forward_ios,
+                                size: 16,
+                                color: AppColors.statusUnknown,
+                              ),
                               onTap: () {
-                                Navigator.pushNamed(context, '/change_password');
+                                Navigator.pushNamed(
+                                  context,
+                                  '/change_password',
+                                );
                               },
                             ),
                             const Divider(height: 1, color: Color(0xFFF1E7DD)),
                             ListTile(
-                              leading: const Icon(Icons.logout, color: Color(0xFFDC2626)),
-                              title: const Text(
+                              leading: const Icon(
+                                Icons.logout,
+                                color: AppColors.error,
+                              ),
+                              title: Text(
                                 'تسجيل الخروج',
-                                style: TextStyle(
-                                  fontFamily: 'IBM Plex Sans Arabic',
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w500,
-                                  color: Color(0xFFDC2626),
-                                ),
+                                style: Theme.of(context).textTheme.bodyLarge
+                                    ?.copyWith(
+                                      color: AppColors.error,
+                                      fontWeight: FontWeight.w500,
+                                    ),
                               ),
                               onTap: _showLogoutDialog,
                             ),
@@ -430,22 +426,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          label,
-          style: const TextStyle(
-            fontFamily: 'IBM Plex Sans Arabic',
-            fontSize: 14,
-            color: Color(0xFF78716C),
-          ),
-        ),
+        Text(label, style: Theme.of(context).textTheme.bodyMedium),
         Text(
           value,
-          style: const TextStyle(
-            fontFamily: 'IBM Plex Sans Arabic',
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-            color: Color(0xFF1C1917),
-          ),
+          style: Theme.of(context).textTheme.bodyMedium
+              ?.copyWith(fontWeight: FontWeight.w600, color: AppColors.ink),
         ),
       ],
     );
@@ -455,22 +440,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
 // Unified Bottom Navigation Bar
 class _CustomBottomNavBar extends StatelessWidget {
   final int activeTabIndex;
-  const _CustomBottomNavBar({Key? key, this.activeTabIndex = 0}) : super(key: key);
+  const _CustomBottomNavBar({this.activeTabIndex = 0});
 
   @override
   Widget build(BuildContext context) {
     return Container(
       height: 72 + MediaQuery.of(context).padding.bottom,
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: Color(0xFFF1E7DD), width: 1)),
-        boxShadow: [
-          BoxShadow(
-            color: Color(0x1AC2410C),
-            blurRadius: 24,
-            offset: Offset(0, -8),
-          ),
-        ],
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        border: const Border(top: AppBorders.outline),
       ),
       child: Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.of(context).padding.bottom),
@@ -537,38 +515,38 @@ class _CustomBottomNavBar extends StatelessWidget {
     return Expanded(
       child: InkWell(
         onTap: onTap,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-              decoration: BoxDecoration(
-                color: isAction
-                    ? const Color(0xFFFFEDD5)
-                    : (isActive ? const Color(0xFFFFEDD5) : Colors.transparent),
-                borderRadius: BorderRadius.circular(999),
+        splashColor: AppColors.primarySoft,
+        highlightColor: AppColors.primarySoft.withValues(alpha: 0.5),
+        child: SizedBox(
+          height: 72,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                height: 36,
+                constraints: const BoxConstraints(minWidth: 48),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                decoration: BoxDecoration(
+                  color: isActive ? AppColors.primarySoft : Colors.transparent,
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                ),
+                child: Icon(
+                  icon,
+                  size: 24,
+                  color: isActive ? AppColors.ink : AppColors.taupe,
+                ),
               ),
-              child: Icon(
-                icon,
-                size: 24,
-                color: isAction
-                    ? const Color(0xFFF97316)
-                    : (isActive ? const Color(0xFFC2410C) : const Color(0xFF78716C)),
+              const SizedBox(height: 2),
+              Text(
+                label,
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  fontSize: 11,
+                  fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
+                  color: isActive ? AppColors.ink : AppColors.taupe,
+                ),
               ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              style: TextStyle(
-                fontFamily: 'IBM Plex Sans Arabic',
-                fontSize: 11,
-                fontWeight: isActive || isAction ? FontWeight.w700 : FontWeight.w500,
-                color: isAction
-                    ? const Color(0xFFC2410C)
-                    : (isActive ? const Color(0xFFC2410C) : const Color(0xFF78716C)),
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

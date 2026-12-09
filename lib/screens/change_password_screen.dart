@@ -3,10 +3,11 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:university_services/core/api.dart';
+import 'package:university_services/core/app_theme.dart';
 import 'package:university_services/core/helpers.dart';
 
 class ChangePasswordScreen extends StatefulWidget {
-  const ChangePasswordScreen({Key? key}) : super(key: key);
+  const ChangePasswordScreen({super.key});
 
   @override
   State<ChangePasswordScreen> createState() => _ChangePasswordScreenState();
@@ -111,7 +112,10 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
           if (!errors.containsKey('current_password') &&
               !errors.containsKey('password') &&
               !errors.containsKey('password_confirmation')) {
-            _errorMessage = messageForCode(code, fallback: data['message']?.toString());
+            _errorMessage = messageForCode(
+              code,
+              fallback: data['message']?.toString(),
+            );
           }
           _isSaving = false;
         });
@@ -129,7 +133,10 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
         } else if (response.statusCode == 500) {
           _errorMessage = messageForCode(code);
         } else {
-          _errorMessage = messageForCode(code, fallback: data['message']?.toString());
+          _errorMessage = messageForCode(
+            code,
+            fallback: data['message']?.toString(),
+          );
         }
         _isSaving = false;
       });
@@ -234,7 +241,10 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                           onTap: () {
                             Navigator.of(dialogContext).pop();
                             if (!mounted) return;
-                            Navigator.of(context).pushNamedAndRemoveUntil('/login', (route) => false);
+                            Navigator.of(context).pushNamedAndRemoveUntil(
+                              '/login',
+                              (route) => false,
+                            );
                           },
                           child: const Center(
                             child: Text(
@@ -268,7 +278,9 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
         return Directionality(
           textDirection: TextDirection.rtl,
           child: Dialog(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(24),
+            ),
             backgroundColor: Colors.white,
             child: Padding(
               padding: const EdgeInsets.all(24.0),
@@ -304,7 +316,10 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                           decoration: BoxDecoration(
                             color: Colors.white,
                             borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: const Color(0xFFDC2626), width: 1.5),
+                            border: Border.all(
+                              color: const Color(0xFFDC2626),
+                              width: 1.5,
+                            ),
                           ),
                           child: Material(
                             color: Colors.transparent,
@@ -384,13 +399,10 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       child: Directionality(
         textDirection: TextDirection.rtl,
         child: Scaffold(
-          backgroundColor: const Color(0xFFFFFBF7),
+          backgroundColor: AppColors.background,
           appBar: AppBar(
-            backgroundColor: Colors.white,
-            elevation: 0,
-            scrolledUnderElevation: 0,
             leading: IconButton(
-              icon: const Icon(Icons.arrow_back, color: Color(0xFF1C1917)),
+              icon: const Icon(Icons.arrow_back),
               onPressed: () {
                 if (_hasUnsavedChanges) {
                   _showDiscardDialog();
@@ -399,24 +411,18 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                 }
               },
             ),
-            title: const Text(
+            title: Text(
               'تغيير كلمة المرور',
-              style: TextStyle(
-                fontFamily: 'IBM Plex Sans Arabic',
-                fontSize: 22,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF1C1917),
-              ),
-            ),
-            centerTitle: true,
-            bottom: const PreferredSize(
-              preferredSize: Size.fromHeight(1),
-              child: Divider(color: Color(0xFFF1E7DD), height: 1, thickness: 1),
+              style: Theme.of(context).textTheme.headlineMedium
+                  ?.copyWith(fontSize: 22),
             ),
           ),
           body: SafeArea(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 24.0),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 20.0,
+                vertical: 24.0,
+              ),
               child: Form(
                 key: _formKey,
                 child: Column(
@@ -426,13 +432,17 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFFFF7ED), // info tint / orange-50
-                        border: Border.all(color: const Color(0xFFFED7AA)), // info border
-                        borderRadius: BorderRadius.circular(14),
+                        color: AppColors.priorityMedium,
+                        border: const Border.fromBorderSide(AppBorders.outline),
+                        borderRadius: BorderRadius.circular(AppRadius.input),
                       ),
                       child: Row(
                         children: const [
-                          Icon(Icons.info_outline, color: Color(0xFFEA580C), size: 20),
+                          Icon(
+                            Icons.info_outline,
+                            color: Color(0xFFEA580C),
+                            size: 20,
+                          ),
                           SizedBox(width: 8),
                           Expanded(
                             child: Text(
@@ -455,51 +465,21 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                       controller: _currentPasswordController,
                       obscureText: _obscureCurrent,
                       textInputAction: TextInputAction.next,
-                      style: const TextStyle(
-                        fontFamily: 'IBM Plex Sans Arabic',
-                        fontSize: 16,
-                        color: Color(0xFF1C1917),
-                      ),
+                      style: Theme.of(context).textTheme.bodyLarge,
                       decoration: InputDecoration(
                         labelText: 'كلمة المرور الحالية',
-                        labelStyle: const TextStyle(
-                          fontFamily: 'IBM Plex Sans Arabic',
-                          color: Color(0xFF78716C),
-                        ),
-                        floatingLabelStyle: const TextStyle(
-                          fontFamily: 'IBM Plex Sans Arabic',
-                          color: Color(0xFFF97316),
-                        ),
-                        filled: true,
-                        fillColor: Colors.white,
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
-                        prefixIcon: const Icon(Icons.lock_outline, color: Color(0xFF78716C)),
+                        prefixIcon: const Icon(Icons.lock_outline),
                         suffixIcon: IconButton(
                           icon: Icon(
-                            _obscureCurrent ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-                            color: const Color(0xFF78716C),
+                            _obscureCurrent
+                                ? Icons.visibility_off_outlined
+                                : Icons.visibility_outlined,
                           ),
                           onPressed: () {
                             setState(() {
                               _obscureCurrent = !_obscureCurrent;
                             });
                           },
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(color: Color(0xFFE7DDD2), width: 1.5),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(color: Color(0xFFE7DDD2), width: 1.5),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(color: Color(0xFFF97316), width: 2),
-                        ),
-                        errorBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(color: Color(0xFFDC2626), width: 2),
                         ),
                         errorText: _fieldErrors['current_password'],
                       ),
@@ -517,51 +497,21 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                       controller: _newPasswordController,
                       obscureText: _obscureNew,
                       textInputAction: TextInputAction.next,
-                      style: const TextStyle(
-                        fontFamily: 'IBM Plex Sans Arabic',
-                        fontSize: 16,
-                        color: Color(0xFF1C1917),
-                      ),
+                      style: Theme.of(context).textTheme.bodyLarge,
                       decoration: InputDecoration(
                         labelText: 'كلمة المرور الجديدة',
-                        labelStyle: const TextStyle(
-                          fontFamily: 'IBM Plex Sans Arabic',
-                          color: Color(0xFF78716C),
-                        ),
-                        floatingLabelStyle: const TextStyle(
-                          fontFamily: 'IBM Plex Sans Arabic',
-                          color: Color(0xFFF97316),
-                        ),
-                        filled: true,
-                        fillColor: Colors.white,
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
-                        prefixIcon: const Icon(Icons.lock_reset_outlined, color: Color(0xFF78716C)),
+                        prefixIcon: const Icon(Icons.lock_reset_outlined),
                         suffixIcon: IconButton(
                           icon: Icon(
-                            _obscureNew ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-                            color: const Color(0xFF78716C),
+                            _obscureNew
+                                ? Icons.visibility_off_outlined
+                                : Icons.visibility_outlined,
                           ),
                           onPressed: () {
                             setState(() {
                               _obscureNew = !_obscureNew;
                             });
                           },
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(color: Color(0xFFE7DDD2), width: 1.5),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(color: Color(0xFFE7DDD2), width: 1.5),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(color: Color(0xFFF97316), width: 2),
-                        ),
-                        errorBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(color: Color(0xFFDC2626), width: 2),
                         ),
                         errorText: _fieldErrors['password'],
                       ),
@@ -579,51 +529,21 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                       controller: _confirmPasswordController,
                       obscureText: _obscureConfirm,
                       textInputAction: TextInputAction.done,
-                      style: const TextStyle(
-                        fontFamily: 'IBM Plex Sans Arabic',
-                        fontSize: 16,
-                        color: Color(0xFF1C1917),
-                      ),
+                      style: Theme.of(context).textTheme.bodyLarge,
                       decoration: InputDecoration(
                         labelText: 'تأكيد كلمة المرور الجديدة',
-                        labelStyle: const TextStyle(
-                          fontFamily: 'IBM Plex Sans Arabic',
-                          color: Color(0xFF78716C),
-                        ),
-                        floatingLabelStyle: const TextStyle(
-                          fontFamily: 'IBM Plex Sans Arabic',
-                          color: Color(0xFFF97316),
-                        ),
-                        filled: true,
-                        fillColor: Colors.white,
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
-                        prefixIcon: const Icon(Icons.lock_clock_outlined, color: Color(0xFF78716C)),
+                        prefixIcon: const Icon(Icons.lock_clock_outlined),
                         suffixIcon: IconButton(
                           icon: Icon(
-                            _obscureConfirm ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-                            color: const Color(0xFF78716C),
+                            _obscureConfirm
+                                ? Icons.visibility_off_outlined
+                                : Icons.visibility_outlined,
                           ),
                           onPressed: () {
                             setState(() {
                               _obscureConfirm = !_obscureConfirm;
                             });
                           },
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(color: Color(0xFFE7DDD2), width: 1.5),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(color: Color(0xFFE7DDD2), width: 1.5),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(color: Color(0xFFF97316), width: 2),
-                        ),
-                        errorBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(color: Color(0xFFDC2626), width: 2),
                         ),
                         errorText: _fieldErrors['password_confirmation'],
                       ),
@@ -650,7 +570,11 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                         ),
                         child: Row(
                           children: [
-                            const Icon(Icons.error_outline, color: Color(0xFFDC2626), size: 20),
+                            const Icon(
+                              Icons.error_outline,
+                              color: Color(0xFFDC2626),
+                              size: 20,
+                            ),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
@@ -678,7 +602,9 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
             padding: const EdgeInsets.all(20.0),
             decoration: const BoxDecoration(
               color: Colors.white,
-              border: Border(top: BorderSide(color: Color(0xFFF1E7DD), width: 1)),
+              border: Border(
+                top: BorderSide(color: Color(0xFFF1E7DD), width: 1),
+              ),
               boxShadow: [
                 BoxShadow(
                   color: Color(0x1AC2410C),

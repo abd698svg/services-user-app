@@ -3,10 +3,11 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:university_services/core/api.dart';
+import 'package:university_services/core/app_theme.dart';
 import 'package:university_services/core/helpers.dart';
 
 class EditProfileScreen extends StatefulWidget {
-  const EditProfileScreen({Key? key}) : super(key: key);
+  const EditProfileScreen({super.key});
 
   @override
   State<EditProfileScreen> createState() => _EditProfileScreenState();
@@ -43,7 +44,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   Future<void> _loadUser() async {
     if (!mounted) return;
     try {
-      final response = await Api.get('/user').timeout(const Duration(seconds: 10));
+      final response = await Api.get('/user')
+          .timeout(const Duration(seconds: 10));
       if (!mounted) return;
       if (await Api.handleUnauthorized(context, response)) return;
       if (!mounted) return;
@@ -74,7 +76,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           } else if (response.statusCode == 500) {
             _errorMessage = messageForCode(code);
           } else {
-            _errorMessage = messageForCode(code, fallback: Api.decode(response)['message']?.toString());
+            _errorMessage = messageForCode(
+              code,
+              fallback: Api.decode(response)['message']?.toString(),
+            );
           }
         });
       }
@@ -152,7 +157,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         setState(() {
           _fieldErrors = fieldErrors(data);
           if (!_fieldErrors.containsKey('full_name')) {
-            _errorMessage = messageForCode(code, fallback: data['message']?.toString());
+            _errorMessage = messageForCode(
+              code,
+              fallback: data['message']?.toString(),
+            );
           }
           _isSaving = false;
         });
@@ -168,7 +176,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         } else if (response.statusCode == 500) {
           _errorMessage = messageForCode(code);
         } else {
-          _errorMessage = messageForCode(code, fallback: Api.decode(response)['message']?.toString());
+          _errorMessage = messageForCode(
+            code,
+            fallback: Api.decode(response)['message']?.toString(),
+          );
         }
         _isSaving = false;
       });
@@ -205,7 +216,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         return Directionality(
           textDirection: TextDirection.rtl,
           child: Dialog(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(24),
+            ),
             backgroundColor: Colors.white,
             child: Padding(
               padding: const EdgeInsets.all(24.0),
@@ -242,7 +255,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           decoration: BoxDecoration(
                             color: Colors.white,
                             borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: const Color(0xFFDC2626), width: 1.5),
+                            border: Border.all(
+                              color: const Color(0xFFDC2626),
+                              width: 1.5,
+                            ),
                           ),
                           child: Material(
                             color: Colors.transparent,
@@ -324,13 +340,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       child: Directionality(
         textDirection: TextDirection.rtl,
         child: Scaffold(
-          backgroundColor: const Color(0xFFFFFBF7),
+          backgroundColor: AppColors.background,
           appBar: AppBar(
-            backgroundColor: Colors.white,
-            elevation: 0,
-            scrolledUnderElevation: 0,
             leading: IconButton(
-              icon: const Icon(Icons.arrow_back, color: Color(0xFF1C1917)),
+              icon: const Icon(Icons.arrow_back),
               onPressed: () {
                 if (_hasUnsavedChanges) {
                   _showDiscardDialog();
@@ -339,14 +352,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 }
               },
             ),
-            title: const Text(
+            title: Text(
               'تعديل الاسم',
-              style: TextStyle(
-                fontFamily: 'IBM Plex Sans Arabic',
-                fontSize: 22,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF1C1917),
-              ),
+              style: Theme.of(context).textTheme.headlineMedium
+                  ?.copyWith(fontSize: 22),
             ),
             centerTitle: true,
             bottom: const PreferredSize(
@@ -356,7 +365,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           ),
           body: SafeArea(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 24.0),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 20.0,
+                vertical: 24.0,
+              ),
               child: Form(
                 key: _formKey,
                 child: Column(
@@ -387,41 +399,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     TextFormField(
                       controller: _nameController,
                       textInputAction: TextInputAction.done,
-                      style: const TextStyle(
-                        fontFamily: 'IBM Plex Sans Arabic',
-                        fontSize: 16,
-                        color: Color(0xFF1C1917),
-                      ),
+                      style: Theme.of(context).textTheme.bodyLarge,
                       decoration: InputDecoration(
                         labelText: 'الاسم الكامل',
-                        labelStyle: const TextStyle(
-                          fontFamily: 'IBM Plex Sans Arabic',
-                          color: Color(0xFF78716C),
-                        ),
-                        floatingLabelStyle: const TextStyle(
-                          fontFamily: 'IBM Plex Sans Arabic',
-                          color: Color(0xFFF97316),
-                        ),
-                        filled: true,
-                        fillColor: Colors.white,
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
-                        prefixIcon: const Icon(Icons.person_outline, color: Color(0xFF78716C)),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(color: Color(0xFFE7DDD2), width: 1.5),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(color: Color(0xFFE7DDD2), width: 1.5),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(color: Color(0xFFF97316), width: 2),
-                        ),
-                        errorBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(color: Color(0xFFDC2626), width: 2),
-                        ),
+                        prefixIcon: const Icon(Icons.person_outline),
                         errorText: _fieldErrors['full_name'],
                       ),
                       validator: (value) {
@@ -458,7 +439,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         ),
                         child: Row(
                           children: [
-                            const Icon(Icons.error_outline, color: Color(0xFFDC2626), size: 20),
+                            const Icon(
+                              Icons.error_outline,
+                              color: Color(0xFFDC2626),
+                              size: 20,
+                            ),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
@@ -480,18 +465,18 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               ),
             ),
           ),
-          
+
           // Sticky Bottom Bar
           bottomNavigationBar: Container(
             padding: const EdgeInsets.all(20.0),
             decoration: const BoxDecoration(
-              color: Colors.white,
-              border: Border(top: BorderSide(color: Color(0xFFF1E7DD), width: 1)),
+              color: AppColors.surface,
+              border: Border(top: AppBorders.hairline),
               boxShadow: [
                 BoxShadow(
-                  color: Color(0x1AC2410C),
-                  blurRadius: 24,
-                  offset: Offset(0, -8),
+                  color: Color(0x14A8998A),
+                  blurRadius: 16,
+                  offset: Offset(0, 6),
                 ),
               ],
             ),
@@ -507,7 +492,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: const Color(0xFFEA580C), width: 1.5),
+                        border: Border.all(
+                          color: const Color(0xFFEA580C),
+                          width: 1.5,
+                        ),
                       ),
                       child: Material(
                         color: Colors.transparent,
@@ -555,7 +543,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         color: Colors.transparent,
                         child: InkWell(
                           borderRadius: BorderRadius.circular(14),
-                          onTap: _isSaving || !_hasUnsavedChanges ? null : _handleSave,
+                          onTap: _isSaving || !_hasUnsavedChanges
+                              ? null
+                              : _handleSave,
                           child: Center(
                             child: _isSaving
                                 ? const SizedBox(
@@ -573,7 +563,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                       fontSize: 16,
                                       fontWeight: FontWeight.w700,
                                       color: !_hasUnsavedChanges
-                                          ? const Color(0xFFA8A29E) // disabled-text
+                                          ? const Color(
+                                              0xFFA8A29E,
+                                            ) // disabled-text
                                           : Colors.white,
                                     ),
                                   ),
@@ -617,11 +609,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             children: [
               Text(
                 value,
-                style: const TextStyle(
-                  fontFamily: 'IBM Plex Sans Arabic',
-                  fontSize: 16,
-                  color: Color(0xFFA8A29E), // disabled-text
-                ),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: AppColors.inkMuted),
               ),
               const Icon(
                 Icons.lock_outline,

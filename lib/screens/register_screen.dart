@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:university_services/core/api.dart';
+import 'package:university_services/core/app_theme.dart';
 import 'package:university_services/core/helpers.dart';
 import 'package:university_services/widgets/university_mascot_widget.dart';
 
@@ -202,29 +203,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: const Color(0xFFFFFBF7),
         appBar: AppBar(
-          backgroundColor: Colors.white,
-          elevation: 0,
-          scrolledUnderElevation: 0,
           leading: IconButton(
-            icon: const Icon(Icons.arrow_back, color: Color(0xFF1C1917)),
+            icon: const Icon(Icons.arrow_back),
             onPressed: () => Navigator.pop(context),
           ),
-          title: const Text(
+          title: Text(
             'إنشاء حساب جديد',
-            style: TextStyle(
-              fontFamily: 'IBM Plex Sans Arabic',
-              fontSize: 22,
-              fontWeight: FontWeight.w600,
-              color: Color(0xFF1C1917),
-            ),
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 22),
           ),
           centerTitle: true,
-          bottom: const PreferredSize(
-            preferredSize: Size.fromHeight(1),
-            child: Divider(color: Color(0xFFF1E7DD), height: 1, thickness: 1),
-          ),
         ),
         body: SafeArea(
           child: SingleChildScrollView(
@@ -242,31 +230,22 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       child: UniversityMascotWidget(
                         key: _mascotKey,
                         isThinking: _isLoading,
-                        primaryColor: Colors.white,
-                        secondaryColor: const Color(0xFFF97316),
+                        primaryColor: AppColors.surface,
+                        secondaryColor: AppColors.primary,
                       ),
                     ),
                   ),
                   const SizedBox(height: 12),
-                  const Text(
+                  Text(
                     'تسجيل طالب جديد',
                     textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontFamily: 'IBM Plex Sans Arabic',
-                      fontSize: 20,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFF1C1917),
-                    ),
+                    style: Theme.of(context).textTheme.titleLarge,
                   ),
                   const SizedBox(height: 8),
-                  const Text(
+                  Text(
                     'أدخل بياناتك الشخصية والأكاديمية لإنشاء حساب على النظام.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontFamily: 'IBM Plex Sans Arabic',
-                      fontSize: 14,
-                      color: Color(0xFF57534E),
-                    ),
+                    style: Theme.of(context).textTheme.bodyMedium,
                   ),
                   const SizedBox(height: 24),
 
@@ -274,30 +253,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   TextFormField(
                     controller: _nameController,
                     textInputAction: TextInputAction.next,
-                    style: const TextStyle(
-                      fontFamily: 'IBM Plex Sans Arabic',
-                      fontSize: 16,
-                      color: Color(0xFF1C1917),
-                    ),
+                    style: Theme.of(context).textTheme.bodyLarge,
                     decoration: InputDecoration(
                       labelText: 'الاسم الكامل',
                       errorText: _fieldErrors['full_name'],
-                      prefixIcon: const Icon(Icons.person_outline, color: Color(0xFF78716C), size: 20),
-                      filled: true,
-                      fillColor: Colors.white,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: const BorderSide(color: Color(0xFFE7DDD2), width: 1.5),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: const BorderSide(color: Color(0xFFE7DDD2), width: 1.5),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: const BorderSide(color: Color(0xFFF97316), width: 2),
-                      ),
+                      prefixIcon: const Icon(Icons.person_outline, size: 20),
                     ),
                     onChanged: (_) {
                       if (_fieldErrors.containsKey('full_name')) {
@@ -318,30 +278,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     controller: _studentIdController,
                     keyboardType: TextInputType.number,
                     textInputAction: TextInputAction.next,
-                    style: const TextStyle(
-                      fontFamily: 'IBM Plex Sans Arabic',
-                      fontSize: 16,
-                      color: Color(0xFF1C1917),
-                    ),
+                    style: Theme.of(context).textTheme.bodyLarge,
                     decoration: InputDecoration(
                       labelText: 'الرقم الجامعي',
                       errorText: _fieldErrors['student_id'],
-                      prefixIcon: const Icon(Icons.badge_outlined, color: Color(0xFF78716C), size: 20),
-                      filled: true,
-                      fillColor: Colors.white,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: const BorderSide(color: Color(0xFFE7DDD2), width: 1.5),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: const BorderSide(color: Color(0xFFE7DDD2), width: 1.5),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: const BorderSide(color: Color(0xFFF97316), width: 2),
-                      ),
+                      prefixIcon: const Icon(Icons.badge_outlined, size: 20),
                     ),
                     onChanged: (_) {
                       if (_fieldErrors.containsKey('student_id')) {
@@ -362,30 +303,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     controller: _emailController,
                     keyboardType: TextInputType.emailAddress,
                     textInputAction: TextInputAction.next,
-                    style: const TextStyle(
-                      fontFamily: 'IBM Plex Sans Arabic',
-                      fontSize: 16,
-                      color: Color(0xFF1C1917),
-                    ),
+                    style: Theme.of(context).textTheme.bodyLarge,
                     decoration: InputDecoration(
                       labelText: 'البريد الإلكتروني',
                       errorText: _fieldErrors['email'],
-                      prefixIcon: const Icon(Icons.email_outlined, color: Color(0xFF78716C), size: 20),
-                      filled: true,
-                      fillColor: Colors.white,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: const BorderSide(color: Color(0xFFE7DDD2), width: 1.5),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: const BorderSide(color: Color(0xFFE7DDD2), width: 1.5),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: const BorderSide(color: Color(0xFFF97316), width: 2),
-                      ),
+                      prefixIcon: const Icon(Icons.email_outlined, size: 20),
                     ),
                     onChanged: (_) {
                       if (_fieldErrors.containsKey('email')) {
@@ -406,19 +328,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     controller: _passwordController,
                     obscureText: _obscurePassword,
                     textInputAction: TextInputAction.next,
-                    style: const TextStyle(
-                      fontFamily: 'IBM Plex Sans Arabic',
-                      fontSize: 16,
-                      color: Color(0xFF1C1917),
-                    ),
+                    style: Theme.of(context).textTheme.bodyLarge,
                     decoration: InputDecoration(
                       labelText: 'كلمة المرور',
                       errorText: _fieldErrors['password'],
-                      prefixIcon: const Icon(Icons.lock_outline, color: Color(0xFF78716C), size: 20),
+                      prefixIcon: const Icon(Icons.lock_outline, size: 20),
                       suffixIcon: IconButton(
                         icon: Icon(
                           _obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-                          color: const Color(0xFF78716C),
                           size: 20,
                         ),
                         onPressed: () {
@@ -426,21 +343,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             _obscurePassword = !_obscurePassword;
                           });
                         },
-                      ),
-                      filled: true,
-                      fillColor: Colors.white,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: const BorderSide(color: Color(0xFFE7DDD2), width: 1.5),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: const BorderSide(color: Color(0xFFE7DDD2), width: 1.5),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: const BorderSide(color: Color(0xFFF97316), width: 2),
                       ),
                     ),
                     onChanged: (_) {
@@ -462,18 +364,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     controller: _confirmPasswordController,
                     obscureText: _obscureConfirmPassword,
                     textInputAction: TextInputAction.done,
-                    style: const TextStyle(
-                      fontFamily: 'IBM Plex Sans Arabic',
-                      fontSize: 16,
-                      color: Color(0xFF1C1917),
-                    ),
+                    style: Theme.of(context).textTheme.bodyLarge,
                     decoration: InputDecoration(
                       labelText: 'تأكيد كلمة المرور',
-                      prefixIcon: const Icon(Icons.lock_outline, color: Color(0xFF78716C), size: 20),
+                      prefixIcon: const Icon(Icons.lock_outline, size: 20),
                       suffixIcon: IconButton(
                         icon: Icon(
                           _obscureConfirmPassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-                          color: const Color(0xFF78716C),
                           size: 20,
                         ),
                         onPressed: () {
@@ -481,21 +378,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             _obscureConfirmPassword = !_obscureConfirmPassword;
                           });
                         },
-                      ),
-                      filled: true,
-                      fillColor: Colors.white,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: const BorderSide(color: Color(0xFFE7DDD2), width: 1.5),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: const BorderSide(color: Color(0xFFE7DDD2), width: 1.5),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: const BorderSide(color: Color(0xFFF97316), width: 2),
                       ),
                     ),
                     onChanged: (_) {
@@ -517,21 +399,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFFEF2F2),
-                        border: Border.all(color: const Color(0xFFFCA5A5)),
-                        borderRadius: BorderRadius.circular(14),
+                        color: Theme.of(context).colorScheme.error.withValues(alpha: 0.08),
+                        border: Border.fromBorderSide(AppBorders.outline),
+                        borderRadius: BorderRadius.circular(AppRadius.card),
                       ),
                       child: Row(
                         children: [
-                          const Icon(Icons.error_outline, color: Color(0xFFDC2626), size: 20),
+                          Icon(Icons.error_outline, color: Theme.of(context).colorScheme.error, size: 20),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Text(
                               _errorMessage!,
-                              style: const TextStyle(
-                                fontFamily: 'IBM Plex Sans Arabic',
-                                fontSize: 14,
-                                color: Color(0xFF991B1B),
+                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                color: Theme.of(context).colorScheme.error,
                               ),
                             ),
                           ),
@@ -542,35 +422,22 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   ],
 
                   // Register Button
-                  ElevatedButton(
-                    onPressed: (_isLoading || _cooldownSeconds > 0) ? null : _handleRegister,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFFF97316),
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      elevation: 0,
-                      disabledBackgroundColor: const Color(0xFFFDBA74),
+                  SizedBox(
+                    height: 52,
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      onPressed: (_isLoading || _cooldownSeconds > 0) ? null : _handleRegister,
+                      child: _isLoading
+                          ? SizedBox(
+                              height: 20,
+                              width: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Theme.of(context).colorScheme.onPrimary,
+                              ),
+                            )
+                          : const Text('إنشاء الحساب'),
                     ),
-                    child: _isLoading
-                        ? const SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                            ),
-                          )
-                        : const Text(
-                            'إنشاء الحساب',
-                            style: TextStyle(
-                              fontFamily: 'IBM Plex Sans Arabic',
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
                   ),
                   const SizedBox(height: 16),
 
@@ -578,25 +445,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Text(
+                      Text(
                         'لديك حساب بالفعل؟',
-                        style: TextStyle(
-                          fontFamily: 'IBM Plex Sans Arabic',
-                          fontSize: 14,
-                          color: Color(0xFF57534E),
-                        ),
+                        style: Theme.of(context).textTheme.bodyMedium,
                       ),
                       TextButton(
                         onPressed: () => Navigator.pop(context),
-                        child: const Text(
-                          'تسجيل الدخول',
-                          style: TextStyle(
-                            fontFamily: 'IBM Plex Sans Arabic',
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFFF97316),
-                          ),
-                        ),
+                        child: const Text('تسجيل الدخول'),
                       ),
                     ],
                   ),

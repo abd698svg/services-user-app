@@ -32,6 +32,7 @@ class SmartServiceApp extends StatelessWidget {
 
       // 1. Define the global theme.
       theme: AppTheme.light(),
+      themeMode: ThemeMode.light,
 
       // 2. App starts at the Splash Screen
       initialRoute: '/',
