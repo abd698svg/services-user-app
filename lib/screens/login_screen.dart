@@ -81,7 +81,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
           // Celebrate login success briefly before navigating
           _mascotKey.currentState?.celebrate();
-          await Future.delayed(const Duration(milliseconds: 650));
+          await Future.delayed(const Duration(milliseconds: 400));
 
           if (!mounted) return;
           Navigator.pushReplacementNamed(context, '/home');
@@ -123,8 +123,8 @@ class _LoginScreenState extends State<LoginScreen> {
         });
       } else {
         setState(() {
-          _errorMessage = response.statusCode == 500
-              ? messageForCode(code)
+          _errorMessage = response.statusCode >= 500
+              ? messageForCode('server_error')
               : messageForCode(code, fallback: Api.decode(response)['message']?.toString());
           _isLoading = false;
         });

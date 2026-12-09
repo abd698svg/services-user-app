@@ -1,12 +1,6 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
-
-void main() {
-  runApp(const MaterialApp(
-    debugShowCheckedModeBanner: false,
-    home: DemoScreen(),
-  ));
-}
 
 /// A self-contained, animated vector mascot widget built with pure Dart Canvas.
 class UniversityMascotWidget extends StatefulWidget {
@@ -53,6 +47,7 @@ class UniversityMascotWidgetState extends State<UniversityMascotWidget>
   late final Animation<double> _waveProgress;
   late final Animation<double> _thinkingProgress;
 
+  Timer? _blinkTimer;
   bool _isDisposed = false;
 
   @override
@@ -114,7 +109,8 @@ class UniversityMascotWidgetState extends State<UniversityMascotWidget>
 
   void _scheduleNextBlink() {
     final int delayMs = 3000 + math.Random().nextInt(1000);
-    Future.delayed(Duration(milliseconds: delayMs), () async {
+    _blinkTimer?.cancel();
+    _blinkTimer = Timer(Duration(milliseconds: delayMs), () async {
       if (_isDisposed || !mounted) return;
       if (_celebrateController.isAnimating || _waveController.isAnimating) {
         _scheduleNextBlink();
@@ -123,6 +119,7 @@ class UniversityMascotWidgetState extends State<UniversityMascotWidget>
       await _blinkController.forward();
       if (_isDisposed || !mounted) return;
       await _blinkController.reverse();
+      if (_isDisposed || !mounted) return;
       _scheduleNextBlink();
     });
   }
@@ -149,6 +146,7 @@ class UniversityMascotWidgetState extends State<UniversityMascotWidget>
   @override
   void dispose() {
     _isDisposed = true;
+    _blinkTimer?.cancel();
     _idleController.dispose();
     _blinkController.dispose();
     _waveController.dispose();

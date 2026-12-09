@@ -360,57 +360,62 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         borderRadius: BorderRadius.circular(20),
                         border: Border.all(color: const Color(0xFFF1E7DD)),
                       ),
-                      child: Column(
-                        children: [
-                          ListTile(
-                            leading: const Icon(Icons.edit_outlined, color: Color(0xFF1C1917)),
-                            title: const Text(
-                              'تعديل الاسم',
-                              style: TextStyle(
-                                fontFamily: 'IBM Plex Sans Arabic',
-                                fontSize: 16,
-                                fontWeight: FontWeight.w500,
-                                color: Color(0xFF1C1917),
+                      child: Material(
+                        type: MaterialType.transparency,
+                        borderRadius: BorderRadius.circular(20),
+                        clipBehavior: Clip.antiAlias,
+                        child: Column(
+                          children: [
+                            ListTile(
+                              leading: const Icon(Icons.edit_outlined, color: Color(0xFF1C1917)),
+                              title: const Text(
+                                'تعديل الاسم',
+                                style: TextStyle(
+                                  fontFamily: 'IBM Plex Sans Arabic',
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w500,
+                                  color: Color(0xFF1C1917),
+                                ),
                               ),
+                              trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: Color(0xFF78716C)),
+                              onTap: () async {
+                                await Navigator.pushNamed(context, '/edit_profile');
+                                _fetchUserData(); // Refresh profile data upon return
+                              },
                             ),
-                            trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: Color(0xFF78716C)),
-                            onTap: () async {
-                              await Navigator.pushNamed(context, '/edit_profile');
-                              _fetchUserData(); // Refresh profile data upon return
-                            },
-                          ),
-                          const Divider(height: 1, color: Color(0xFFF1E7DD)),
-                          ListTile(
-                            leading: const Icon(Icons.lock_outline, color: Color(0xFF1C1917)),
-                            title: const Text(
-                              'تغيير كلمة المرور',
-                              style: TextStyle(
-                                fontFamily: 'IBM Plex Sans Arabic',
-                                fontSize: 16,
-                                fontWeight: FontWeight.w500,
-                                color: Color(0xFF1C1917),
+                            const Divider(height: 1, color: Color(0xFFF1E7DD)),
+                            ListTile(
+                              leading: const Icon(Icons.lock_outline, color: Color(0xFF1C1917)),
+                              title: const Text(
+                                'تغيير كلمة المرور',
+                                style: TextStyle(
+                                  fontFamily: 'IBM Plex Sans Arabic',
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w500,
+                                  color: Color(0xFF1C1917),
+                                ),
                               ),
+                              trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: Color(0xFF78716C)),
+                              onTap: () {
+                                Navigator.pushNamed(context, '/change_password');
+                              },
                             ),
-                            trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: Color(0xFF78716C)),
-                            onTap: () {
-                              Navigator.pushNamed(context, '/change_password');
-                            },
-                          ),
-                          const Divider(height: 1, color: Color(0xFFF1E7DD)),
-                          ListTile(
-                            leading: const Icon(Icons.logout, color: Color(0xFFDC2626)),
-                            title: const Text(
-                              'تسجيل الخروج',
-                              style: TextStyle(
-                                fontFamily: 'IBM Plex Sans Arabic',
-                                fontSize: 16,
-                                fontWeight: FontWeight.w500,
-                                color: Color(0xFFDC2626),
+                            const Divider(height: 1, color: Color(0xFFF1E7DD)),
+                            ListTile(
+                              leading: const Icon(Icons.logout, color: Color(0xFFDC2626)),
+                              title: const Text(
+                                'تسجيل الخروج',
+                                style: TextStyle(
+                                  fontFamily: 'IBM Plex Sans Arabic',
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w500,
+                                  color: Color(0xFFDC2626),
+                                ),
                               ),
+                              onTap: _showLogoutDialog,
                             ),
-                            onTap: _showLogoutDialog,
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ],

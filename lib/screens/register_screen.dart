@@ -27,6 +27,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
   bool _isLoading = false;
   String? _errorMessage;
   Map<String, String> _fieldErrors = {};
+  Timer? _cooldownTimer;
+  int _cooldownSeconds = 0;
 
   @override
   void initState() {
@@ -39,12 +41,37 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   @override
   void dispose() {
+    _cooldownTimer?.cancel();
     _nameController.dispose();
     _studentIdController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
     super.dispose();
+  }
+
+  void _startCooldown(int seconds) {
+    _cooldownTimer?.cancel();
+    setState(() {
+      _cooldownSeconds = seconds;
+      _errorMessage = 'تم تجاوز عدد المحاولات. حاول مرة أخرى بعد $_cooldownSeconds ثانية.';
+    });
+    _cooldownTimer = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted) {
+        t.cancel();
+        return;
+      }
+      setState(() {
+        _cooldownSeconds--;
+        if (_cooldownSeconds <= 0) {
+          _cooldownSeconds = 0;
+          _errorMessage = null;
+          t.cancel();
+        } else {
+          _errorMessage = 'تم تجاوز عدد المحاولات. حاول مرة أخرى بعد $_cooldownSeconds ثانية.';
+        }
+      });
+    });
   }
 
   Future<void> _handleRegister() async {
@@ -82,7 +109,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
       if (!mounted) return;
 
-      if (response.statusCode == 200 || response.statusCode == 201) {
+      if (response.statusCode == 201) {
         final data = Api.decode(response);
         final token = data['token'];
         if (token is String && token.isNotEmpty) {
@@ -94,7 +121,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
           // Celebrate registration success briefly before navigating
           _mascotKey.currentState?.celebrate();
-          await Future.delayed(const Duration(milliseconds: 650));
+          await Future.delayed(const Duration(milliseconds: 400));
 
           if (!mounted) return;
           Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false);
@@ -126,15 +153,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
       } else if (response.statusCode == 429) {
         final seconds = Api.retryAfterSeconds(response);
         setState(() {
-          _errorMessage = seconds != null
-              ? 'تم تجاوز عدد المحاولات. حاول مرة أخرى بعد $seconds ثانية.'
-              : messageForCode(code);
           _isLoading = false;
         });
+        if (seconds != null && seconds > 0) {
+          _startCooldown(seconds);
+        } else {
+          setState(() {
+            _errorMessage = messageForCode(code);
+          });
+        }
       } else {
         setState(() {
-          _errorMessage = response.statusCode == 500
-              ? messageForCode(code)
+          _errorMessage = response.statusCode >= 500
+              ? messageForCode('server_error')
               : messageForCode(code, fallback: Api.decode(response)['message']?.toString());
           _isLoading = false;
         });
@@ -512,7 +543,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
                   // Register Button
                   ElevatedButton(
-                    onPressed: _isLoading ? null : _handleRegister,
+                    onPressed: (_isLoading || _cooldownSeconds > 0) ? null : _handleRegister,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFFF97316),
                       foregroundColor: Colors.white,
