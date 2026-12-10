@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../core/api.dart';
 import '../core/app_theme.dart';
+import '../core/convex_bottom_nav_bar.dart';
 import '../core/helpers.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -417,7 +418,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ],
                 ),
               ),
-        bottomNavigationBar: const _CustomBottomNavBar(activeTabIndex: 2),
+        bottomNavigationBar: const AppConvexNavBar(activeTabIndex: 2),
       ),
     );
   }
@@ -433,122 +434,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ?.copyWith(fontWeight: FontWeight.w600, color: AppColors.ink),
         ),
       ],
-    );
-  }
-}
-
-// Unified Bottom Navigation Bar
-class _CustomBottomNavBar extends StatelessWidget {
-  final int activeTabIndex;
-  const _CustomBottomNavBar({this.activeTabIndex = 0});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 72 + MediaQuery.of(context).padding.bottom,
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        border: const Border(top: AppBorders.outline),
-      ),
-      child: Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.of(context).padding.bottom),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-          children: [
-            _buildNavItem(
-              context: context,
-              icon: Icons.home,
-              label: 'الرئيسية',
-              isActive: activeTabIndex == 0,
-              onTap: () {
-                if (activeTabIndex != 0) {
-                  Navigator.pushReplacementNamed(context, '/home');
-                }
-              },
-            ),
-            _buildNavItem(
-              context: context,
-              icon: Icons.receipt_long,
-              label: 'طلباتي',
-              isActive: activeTabIndex == 1,
-              onTap: () {
-                if (activeTabIndex != 1) {
-                  Navigator.pushReplacementNamed(context, '/my_requests');
-                }
-              },
-            ),
-            _buildNavItem(
-              context: context,
-              icon: Icons.add_circle_outline_rounded,
-              label: 'إضافة طلب',
-              isActive: false,
-              isAction: true,
-              onTap: () {
-                Navigator.pushNamed(context, '/new_request');
-              },
-            ),
-            _buildNavItem(
-              context: context,
-              icon: Icons.person,
-              label: 'الملف الشخصي',
-              isActive: activeTabIndex == 2,
-              onTap: () {
-                if (activeTabIndex != 2) {
-                  Navigator.pushReplacementNamed(context, '/profile');
-                }
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildNavItem({
-    required BuildContext context,
-    required IconData icon,
-    required String label,
-    required bool isActive,
-    bool isAction = false,
-    required VoidCallback onTap,
-  }) {
-    return Expanded(
-      child: InkWell(
-        onTap: onTap,
-        splashColor: AppColors.primarySoft,
-        highlightColor: AppColors.primarySoft.withValues(alpha: 0.5),
-        child: SizedBox(
-          height: 72,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                height: 36,
-                constraints: const BoxConstraints(minWidth: 48),
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                decoration: BoxDecoration(
-                  color: isActive ? AppColors.primarySoft : Colors.transparent,
-                  borderRadius: BorderRadius.circular(AppRadius.pill),
-                ),
-                child: Icon(
-                  icon,
-                  size: 24,
-                  color: isActive ? AppColors.ink : AppColors.taupe,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                label,
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  fontSize: 11,
-                  fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
-                  color: isActive ? AppColors.ink : AppColors.taupe,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }
