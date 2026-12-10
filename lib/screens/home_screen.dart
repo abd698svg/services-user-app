@@ -7,6 +7,7 @@ import '../core/api.dart';
 import '../core/app_theme.dart';
 import '../core/convex_bottom_nav_bar.dart';
 import '../core/helpers.dart';
+import '../core/app_header.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -162,35 +163,10 @@ class _HomeScreenState extends State<HomeScreen> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        appBar: AppBar(
-          title: Row(
-            mainAxisAlignment: MainAxisAlignment.start,
-            children: [
-              Container(
-                width: 32,
-                height: 32,
-                decoration: const BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [AppColors.statusInProgress, AppColors.primaryDark],
-                  ),
-                ),
-                child: const Icon(
-                  Icons.assignment_turned_in_rounded,
-                  size: 18,
-                  color: AppColors.surface,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                'Smart Service Request',
-                style: Theme.of(context).textTheme.titleMedium
-                    ?.copyWith(fontWeight: FontWeight.w700),
-              ),
-            ],
-          ),
+        appBar: AppHeader(
+          title: _studentName.isNotEmpty ? 'مرحباً، $_studentName' : 'مرحباً',
+          subtitle: 'Smart Service Request',
+          trailing: AppHeaderAvatar(name: _studentName),
         ),
         body: RefreshIndicator(
           onRefresh: _refresh,
@@ -371,42 +347,27 @@ class _HomeScreenState extends State<HomeScreen> {
                 const SizedBox(height: 24),
 
                 // How It Works Section
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 20.0),
-                  child: Text('كيف يعمل؟'),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20.0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'كيف يعمل؟',
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'ثلاث خطوات بسيطة لإنجاز طلبك',
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 12),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20.0),
-                  child: Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: AppColors.surface,
-                      borderRadius: BorderRadius.circular(AppRadius.card),
-                      border: const Border.fromBorderSide(AppBorders.outline),
-                    ),
-                    child: Column(
-                      children: [
-                        _buildStepItem(
-                          1,
-                          'صف طلبك',
-                          'اشرح مشكلتك أو استفسارك بوضوح.',
-                        ),
-                        _buildStepDivider(),
-                        _buildStepItem(
-                          2,
-                          'اختر القسم',
-                          'حدد القسم المسؤول عن طلبك.',
-                        ),
-                        _buildStepDivider(),
-                        _buildStepItem(
-                          3,
-                          'تابع طلبك',
-                          'ابقَ على اطلاع بحالة طلبك في أي وقت.',
-                        ),
-                      ],
-                    ),
-                  ),
+                  child: const _HowItWorksSection(),
                 ),
                 const SizedBox(height: 24),
               ],
@@ -417,47 +378,204 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
   }
+}
 
-  Widget _buildStepItem(int number, String title, String subtitle) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          width: 32,
-          height: 32,
-          decoration: const BoxDecoration(
-            color: AppColors.primarySoft,
-            shape: BoxShape.circle,
-          ),
-          child: Center(
-            child: Text(
-              '$number',
-              style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                color: AppColors.statusNew,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: 2),
-              Text(subtitle, style: Theme.of(context).textTheme.bodyMedium),
-            ],
-          ),
-        ),
-      ],
+class _HowItWorksSection extends StatefulWidget {
+  const _HowItWorksSection();
+
+  @override
+  State<_HowItWorksSection> createState() => _HowItWorksSectionState();
+}
+
+class _HowItWorksSectionState extends State<_HowItWorksSection>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  bool _didConfigureAnimation = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 460),
     );
   }
 
-  Widget _buildStepDivider() {
-    return Padding(
-      padding: const EdgeInsets.only(right: 16.0, top: 4, bottom: 4),
-      child: Container(height: 24, width: 2, color: AppColors.primarySoft),
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_didConfigureAnimation) return;
+    _didConfigureAnimation = true;
+
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller.value = 1;
+    } else {
+      _controller.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Animation<double> _stepAnimation(int index) {
+    final start = index * 80 / 460;
+    final end = ((index * 80 + 300) / 460).clamp(0.0, 1.0).toDouble();
+    return CurvedAnimation(
+      parent: _controller,
+      curve: Interval(start, end, curve: Curves.easeOutCubic),
+    );
+  }
+
+  Widget _buildAnimatedStep(int index, Widget child) {
+    final animation = _stepAnimation(index);
+    return AnimatedBuilder(
+      animation: animation,
+      builder: (context, _) {
+        return Opacity(
+          opacity: animation.value,
+          child: Transform.translate(
+            offset: Offset(0, 12 * (1 - animation.value)),
+            child: child,
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildStepItem(
+    int number,
+    String title,
+    String subtitle,
+    IconData icon,
+  ) {
+    final isFirst = number == 1;
+    final circleColor = isFirst
+        ? AppColors.primary
+        : AppColors.primarySoft;
+    final foregroundColor = isFirst
+        ? AppColors.ink
+        : AppColors.statusNew;
+
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 72),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        textDirection: TextDirection.rtl,
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: circleColor,
+              shape: BoxShape.circle,
+              border: const Border.fromBorderSide(AppBorders.outline),
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 16, color: foregroundColor),
+                Text(
+                  '$number',
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        color: foregroundColor,
+                        height: 1,
+                      ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: const Border.fromBorderSide(AppBorders.outline),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Stack(
+            children: [
+              Positioned(
+                top: 36,
+                bottom: 36,
+                right: 19,
+                child: Container(
+                  width: 2,
+                  color: AppColors.primary.withValues(alpha: 0.45),
+                ),
+              ),
+              Column(
+                children: [
+                  _buildAnimatedStep(
+                    0,
+                    _buildStepItem(
+                      1,
+                      'صف طلبك',
+                      'اشرح مشكلتك أو استفسارك بوضوح.',
+                      Icons.edit_note_rounded,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  _buildAnimatedStep(
+                    1,
+                    _buildStepItem(
+                      2,
+                      'اختر القسم',
+                      'حدد القسم المسؤول عن طلبك.',
+                      Icons.apartment_rounded,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  _buildAnimatedStep(
+                    2,
+                    _buildStepItem(
+                      3,
+                      'تابع طلبك',
+                      'ابقَ على اطلاع بحالة طلبك في أي وقت.',
+                      Icons.track_changes_rounded,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          FilledButton.icon(
+            onPressed: () => Navigator.pushNamed(context, '/new_request'),
+            icon: const Icon(Icons.add_rounded),
+            label: const Text('ابدأ طلباً جديداً'),
+          ),
+        ],
+      ),
     );
   }
 }

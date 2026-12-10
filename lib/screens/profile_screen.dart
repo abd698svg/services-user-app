@@ -7,6 +7,7 @@ import '../core/api.dart';
 import '../core/app_theme.dart';
 import '../core/convex_bottom_nav_bar.dart';
 import '../core/helpers.dart';
+import '../core/app_header.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -233,13 +234,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       textDirection: TextDirection.rtl,
       child: Scaffold(
         backgroundColor: AppColors.background,
-        appBar: AppBar(
-          title: Text(
-            'الملف الشخصي',
-            style: Theme.of(context).textTheme.headlineMedium
-                ?.copyWith(fontSize: 22),
-          ),
-        ),
+        appBar: const AppHeader(title: 'الملف الشخصي'),
         body: _isLoading
             ? const Center(child: CircularProgressIndicator(strokeWidth: 3))
             : SingleChildScrollView(

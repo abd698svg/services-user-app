@@ -7,6 +7,7 @@ import '../core/api.dart';
 import '../core/helpers.dart';
 import '../core/app_theme.dart';
 import '../core/convex_bottom_nav_bar.dart';
+import '../core/app_header.dart';
 
 class MyRequestsScreen extends StatefulWidget {
   const MyRequestsScreen({Key? key}) : super(key: key);
@@ -228,18 +229,7 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
       textDirection: TextDirection.rtl,
       child: Scaffold(
         backgroundColor: AppColors.background,
-        appBar: AppBar(
-          backgroundColor: AppColors.surface,
-          title: const Text(
-            'طلباتي',
-            style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.w600,
-              color: AppColors.ink,
-            ),
-          ),
-          centerTitle: true,
-        ),
+        appBar: const AppHeader(title: 'طلباتي'),
         body: Column(
           children: [
             // Filter Tabs
