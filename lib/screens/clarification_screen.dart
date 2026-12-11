@@ -7,6 +7,8 @@ import 'package:flutter/material.dart';
 import '../core/api.dart';
 import '../core/helpers.dart';
 import '../core/app_theme.dart';
+import '../core/widgets/error_state_card.dart';
+import '../core/widgets/primary_gradient_button.dart';
 
 class ClarificationScreen extends StatefulWidget {
   const ClarificationScreen({Key? key}) : super(key: key);
@@ -303,7 +305,7 @@ class _ClarificationScreenState extends State<ClarificationScreen> {
                           color: AppColors.primary,
                         ),
                         filled: true,
-                        fillColor: Colors.white,
+                        fillColor: AppColors.surface,
                         contentPadding: const EdgeInsets.symmetric(
                           horizontal: 16,
                           vertical: 16,
@@ -311,22 +313,22 @@ class _ClarificationScreenState extends State<ClarificationScreen> {
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(AppRadius.input),
                           borderSide: BorderSide(
-                            color: AppColors.taupe.withValues(alpha: 0.35),
-                            width: 1.5,
+                            color: AppColors.border,
+                            width: 1,
                           ),
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(AppRadius.input),
                           borderSide: BorderSide(
-                            color: AppColors.taupe.withValues(alpha: 0.35),
-                            width: 1.5,
+                            color: AppColors.border,
+                            width: 1,
                           ),
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(AppRadius.input),
                           borderSide: BorderSide(
                             color: AppColors.primary,
-                            width: 2,
+                            width: 1,
                           ),
                         ),
                       ),
@@ -385,31 +387,9 @@ class _ClarificationScreenState extends State<ClarificationScreen> {
                       ),
                     )
                   else if (_departmentsError != null)
-                    Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            _departmentsError!,
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              fontSize: 14,
-                              color: AppColors.inkMuted,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          TextButton(
-                            onPressed: _loadDepartments,
-                            child: const Text(
-                              'إعادة المحاولة',
-                              style: TextStyle(
-                                color: AppColors.statusNew,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
+                    ErrorStateCard(
+                      message: _departmentsError!,
+                      onRetry: _loadDepartments,
                     )
                   else
                     // Department Options
@@ -439,12 +419,11 @@ class _ClarificationScreenState extends State<ClarificationScreen> {
                       child: Container(
                         height: 52,
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: AppColors.surface,
                           borderRadius: BorderRadius.circular(AppRadius.input),
-                          border: Border.all(
-                            color: AppColors.primaryDark,
-                            width: 1.5,
-                          ), // orange-600
+                          border: const Border.fromBorderSide(
+                            AppBorders.outline,
+                          ),
                         ),
                         child: Material(
                           color: Colors.transparent,
@@ -471,51 +450,17 @@ class _ClarificationScreenState extends State<ClarificationScreen> {
                     // Continue Button
                     Expanded(
                       flex: 2,
-                      child: Container(
+                      child: PrimaryGradientButton(
+                        label: 'متابعة',
+                        icon: Icons.arrow_forward,
                         height: 52,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(AppRadius.input),
-                          color:
-                              ((_isClarificationState &&
-                                      _selectedClarificationOption == null) ||
-                                  (!_isClarificationState &&
-                                      _selectedDepartmentId == null))
-                              ? AppColors.taupe.withValues(alpha: 0.18)
-                              : AppColors.statusInProgress,
-                        ),
-                        child: Material(
-                          color: Colors.transparent,
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(
-                              AppRadius.input,
-                            ),
-                            onTap:
-                                ((_isClarificationState &&
-                                        _selectedClarificationOption != null) ||
-                                    (!_isClarificationState &&
-                                        _selectedDepartmentId != null))
-                                ? _handleContinue
-                                : null,
-                            child: Center(
-                              child: Text(
-                                'متابعة',
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w700,
-                                  color:
-                                      ((_isClarificationState &&
-                                              _selectedClarificationOption ==
-                                                  null) ||
-                                          (!_isClarificationState &&
-                                              _selectedDepartmentId == null))
-                                      ? AppColors
-                                            .taupe // disabled-text
-                                      : Colors.white,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
+                        onPressed:
+                            ((_isClarificationState &&
+                                    _selectedClarificationOption != null) ||
+                                (!_isClarificationState &&
+                                    _selectedDepartmentId != null))
+                            ? _handleContinue
+                            : null,
                       ),
                     ),
                   ],
@@ -540,16 +485,12 @@ class _ClarificationScreenState extends State<ClarificationScreen> {
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: isSelected ? AppColors.primarySoft : Colors.white, // orange-50
+          color: isSelected
+              ? AppColors.primarySoft
+              : AppColors.surface, // orange-50
           borderRadius: BorderRadius.circular(AppRadius.input),
-          border: Border.all(
-            color: isSelected
-                ? AppColors.primary
-                : AppColors.taupe.withValues(
-                    alpha: 0.35,
-                  ), // orange-500 vs border-soft
-            width: isSelected ? 2 : 1,
-          ),
+          border: const Border.fromBorderSide(AppBorders.outline),
+          boxShadow: const [AppDecorations.softShadow],
         ),
         child: Row(
           children: [
@@ -560,8 +501,8 @@ class _ClarificationScreenState extends State<ClarificationScreen> {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: isSelected ? AppColors.primary : AppColors.taupe,
-                  width: 2,
+                  color: isSelected ? AppColors.primary : AppColors.border,
+                  width: 1,
                 ),
               ),
               child: isSelected
@@ -607,14 +548,10 @@ class _ClarificationScreenState extends State<ClarificationScreen> {
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: isSelected ? AppColors.primarySoft : Colors.white,
+          color: isSelected ? AppColors.primarySoft : AppColors.surface,
           borderRadius: BorderRadius.circular(AppRadius.input),
-          border: Border.all(
-            color: isSelected
-                ? AppColors.primary
-                : AppColors.taupe.withValues(alpha: 0.35),
-            width: isSelected ? 2 : 1,
-          ),
+          border: const Border.fromBorderSide(AppBorders.outline),
+          boxShadow: const [AppDecorations.softShadow],
         ),
         child: Row(
           children: [
@@ -665,8 +602,8 @@ class _ClarificationScreenState extends State<ClarificationScreen> {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: isSelected ? AppColors.primary : AppColors.taupe,
-                  width: 2,
+                  color: isSelected ? AppColors.primary : AppColors.border,
+                  width: 1,
                 ),
               ),
               child: isSelected

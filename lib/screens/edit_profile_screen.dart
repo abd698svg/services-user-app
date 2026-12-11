@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:university_services/core/api.dart';
 import 'package:university_services/core/app_theme.dart';
 import 'package:university_services/core/helpers.dart';
+import 'package:university_services/core/widgets/primary_gradient_button.dart';
 
 class EditProfileScreen extends StatefulWidget {
   const EditProfileScreen({super.key});
@@ -144,7 +145,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('تم تحديث الاسم بنجاح'),
-            backgroundColor: Color(0xFF16A34A),
+            backgroundColor: AppColors.success,
           ),
         );
         Navigator.pop(context);
@@ -211,15 +212,15 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   void _showDiscardDialog() {
     showDialog(
       context: context,
-      barrierColor: const Color(0x731C1917), // scrim
+      barrierColor: AppColors.scrim,
       builder: (context) {
         return Directionality(
           textDirection: TextDirection.rtl,
           child: Dialog(
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(24),
+              borderRadius: BorderRadius.circular(AppRadius.xl),
             ),
-            backgroundColor: Colors.white,
+            backgroundColor: AppColors.surface,
             child: Padding(
               padding: const EdgeInsets.all(24.0),
               child: Column(
@@ -232,7 +233,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       fontFamily: 'IBM Plex Sans Arabic',
                       fontSize: 18,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF1C1917),
+                      color: AppColors.textPrimary,
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -242,7 +243,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       fontFamily: 'IBM Plex Sans Arabic',
                       fontSize: 14,
                       height: 1.5,
-                      color: Color(0xFF57534E),
+                      color: AppColors.textSecondary,
                     ),
                   ),
                   const SizedBox(height: 24),
@@ -253,17 +254,17 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         child: Container(
                           height: 48,
                           decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(14),
+                            color: AppColors.surface,
+                            borderRadius: BorderRadius.circular(AppRadius.sm),
                             border: Border.all(
-                              color: const Color(0xFFDC2626),
-                              width: 1.5,
+                              color: AppColors.error,
+                              width: 1,
                             ),
                           ),
                           child: Material(
                             color: Colors.transparent,
                             child: InkWell(
-                              borderRadius: BorderRadius.circular(14),
+                              borderRadius: BorderRadius.circular(AppRadius.sm),
                               onTap: () {
                                 Navigator.pop(context); // Close dialog
                                 Navigator.pop(context); // Leave screen
@@ -275,7 +276,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                     fontFamily: 'IBM Plex Sans Arabic',
                                     fontSize: 14,
                                     fontWeight: FontWeight.w700,
-                                    color: Color(0xFFDC2626),
+                                    color: AppColors.error,
                                   ),
                                 ),
                               ),
@@ -286,34 +287,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       const SizedBox(width: 12),
                       // Keep Editing Button (Primary)
                       Expanded(
-                        child: Container(
+                        child: PrimaryGradientButton(
+                          label: 'متابعة التعديل',
+                          icon: Icons.edit,
                           height: 48,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(14),
-                            gradient: const LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: [Color(0xFFF26B0F), Color(0xFFD9480F)],
-                            ),
-                          ),
-                          child: Material(
-                            color: Colors.transparent,
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(14),
-                              onTap: () => Navigator.pop(context),
-                              child: const Center(
-                                child: Text(
-                                  'متابعة التعديل',
-                                  style: TextStyle(
-                                    fontFamily: 'IBM Plex Sans Arabic',
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w700,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
+                          onPressed: () => Navigator.pop(context),
                         ),
                       ),
                     ],
@@ -360,7 +338,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             centerTitle: true,
             bottom: const PreferredSize(
               preferredSize: Size.fromHeight(1),
-              child: Divider(color: Color(0xFFF1E7DD), height: 1, thickness: 1),
+              child: Divider(color: AppColors.border, height: 1, thickness: 1),
             ),
           ),
           body: SafeArea(
@@ -380,7 +358,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         fontFamily: 'IBM Plex Sans Arabic',
                         fontSize: 18,
                         fontWeight: FontWeight.w600,
-                        color: Color(0xFF1C1917),
+                        color: AppColors.textPrimary,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -390,7 +368,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         fontFamily: 'IBM Plex Sans Arabic',
                         fontSize: 14,
                         height: 1.5,
-                        color: Color(0xFF57534E),
+                        color: AppColors.textSecondary,
                       ),
                     ),
                     const SizedBox(height: 24),
@@ -433,15 +411,15 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFEF2F2),
-                          border: Border.all(color: const Color(0xFFFCA5A5)),
-                          borderRadius: BorderRadius.circular(14),
+                          color: AppColors.errorBackground,
+                          border: Border.all(color: AppColors.errorBorder),
+                          borderRadius: BorderRadius.circular(AppRadius.sm),
                         ),
                         child: Row(
                           children: [
                             const Icon(
                               Icons.error_outline,
-                              color: Color(0xFFDC2626),
+                              color: AppColors.error,
                               size: 20,
                             ),
                             const SizedBox(width: 8),
@@ -451,7 +429,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                 style: const TextStyle(
                                   fontFamily: 'IBM Plex Sans Arabic',
                                   fontSize: 14,
-                                  color: Color(0xFF991B1B),
+                                  color: AppColors.errorText,
                                 ),
                               ),
                             ),
@@ -472,13 +450,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             decoration: const BoxDecoration(
               color: AppColors.surface,
               border: Border(top: AppBorders.hairline),
-              boxShadow: [
-                BoxShadow(
-                  color: Color(0x14A8998A),
-                  blurRadius: 16,
-                  offset: Offset(0, 6),
-                ),
-              ],
+              boxShadow: [AppDecorations.softShadow],
             ),
             child: SafeArea(
               top: false,
@@ -490,17 +462,17 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     child: Container(
                       height: 52,
                       decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(14),
+                        color: AppColors.surface,
+                        borderRadius: BorderRadius.circular(AppRadius.sm),
                         border: Border.all(
-                          color: const Color(0xFFEA580C),
-                          width: 1.5,
+                          color: AppColors.primaryDark,
+                          width: 1,
                         ),
                       ),
                       child: Material(
                         color: Colors.transparent,
                         child: InkWell(
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: BorderRadius.circular(AppRadius.sm),
                           onTap: _isSaving
                               ? null
                               : () {
@@ -517,7 +489,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                 fontFamily: 'IBM Plex Sans Arabic',
                                 fontSize: 16,
                                 fontWeight: FontWeight.w700,
-                                color: Color(0xFFC2410C),
+                                color: AppColors.statusNew,
                               ),
                             ),
                           ),
@@ -529,49 +501,14 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   // Save Button
                   Expanded(
                     flex: 2,
-                    child: Container(
+                    child: PrimaryGradientButton(
+                      label: 'حفظ التغييرات',
+                      icon: Icons.save,
                       height: 52,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(14),
-                        gradient: const LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [Color(0xFFF26B0F), Color(0xFFD9480F)],
-                        ),
-                      ),
-                      child: Material(
-                        color: Colors.transparent,
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(14),
-                          onTap: _isSaving || !_hasUnsavedChanges
-                              ? null
-                              : _handleSave,
-                          child: Center(
-                            child: _isSaving
-                                ? const SizedBox(
-                                    width: 24,
-                                    height: 24,
-                                    child: CircularProgressIndicator(
-                                      color: Colors.white,
-                                      strokeWidth: 2.5,
-                                    ),
-                                  )
-                                : Text(
-                                    'حفظ التغييرات',
-                                    style: TextStyle(
-                                      fontFamily: 'IBM Plex Sans Arabic',
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w700,
-                                      color: !_hasUnsavedChanges
-                                          ? const Color(
-                                              0xFFA8A29E,
-                                            ) // disabled-text
-                                          : Colors.white,
-                                    ),
-                                  ),
-                          ),
-                        ),
-                      ),
+                      onPressed: _isSaving || !_hasUnsavedChanges
+                          ? null
+                          : _handleSave,
+                      isLoading: _isSaving,
                     ),
                   ),
                 ],
@@ -593,7 +530,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             fontFamily: 'IBM Plex Sans Arabic',
             fontSize: 12,
             fontWeight: FontWeight.w500,
-            color: Color(0xFF78716C), // ink-muted
+            color: AppColors.textSecondary, // ink-muted
           ),
         ),
         const SizedBox(height: 6),
@@ -601,8 +538,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           width: double.infinity,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           decoration: BoxDecoration(
-            color: const Color(0xFFF5F0EA), // disabled-bg
-            borderRadius: BorderRadius.circular(14),
+            color: AppColors.disabledSurface, // disabled-bg
+            borderRadius: BorderRadius.circular(AppRadius.sm),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -615,7 +552,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               const Icon(
                 Icons.lock_outline,
                 size: 20,
-                color: Color(0xFFA8A29E),
+                color: AppColors.textSecondary,
               ),
             ],
           ),

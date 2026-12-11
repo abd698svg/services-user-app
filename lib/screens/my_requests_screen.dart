@@ -8,6 +8,8 @@ import '../core/helpers.dart';
 import '../core/app_theme.dart';
 import '../core/convex_bottom_nav_bar.dart';
 import '../core/app_header.dart';
+import '../core/widgets/error_state_card.dart';
+import '../core/widgets/primary_gradient_button.dart';
 
 class MyRequestsScreen extends StatefulWidget {
   const MyRequestsScreen({Key? key}) : super(key: key);
@@ -283,12 +285,10 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
           decoration: BoxDecoration(
             color: isSelected
                 ? AppColors.primarySoft
-                : Colors.white, // orange-100 vs white
+                : AppColors.surface, // orange-100 vs white
             borderRadius: BorderRadius.circular(AppRadius.pill),
             border: Border.all(
-              color: isSelected
-                  ? Colors.transparent
-                  : AppColors.taupe.withValues(alpha: 0.35),
+              color: isSelected ? Colors.transparent : AppColors.border,
             ),
           ),
           child: Center(
@@ -367,9 +367,10 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.surface,
           borderRadius: BorderRadius.circular(AppRadius.card),
-          border: Border.all(color: AppColors.taupe.withValues(alpha: 0.35)),
+          border: const Border.fromBorderSide(AppBorders.outline),
+          boxShadow: const [AppDecorations.softShadow],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -467,7 +468,7 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
 
     switch (status) {
       case 'new':
-        bgColor = Colors.white;
+        bgColor = AppColors.surface;
         textColor = AppColors.statusNew; // orange-700
         borderColor = AppColors.priorityHigh; // orange-300
         icon = Icons.fiber_new;
@@ -475,7 +476,7 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
         break;
       case 'in_progress':
         bgColor = Colors.transparent; // Handled by gradient
-        textColor = Colors.white;
+        textColor = AppColors.surface;
         borderColor = Colors.transparent;
         icon = Icons.autorenew;
         label = 'قيد التنفيذ';
@@ -495,9 +496,9 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
         label = 'مغلق';
         break;
       default:
-        bgColor = Colors.white;
+        bgColor = AppColors.surface;
         textColor = AppColors.statusUnknown; // ink-muted
-        borderColor = AppColors.taupe.withValues(alpha: 0.35);
+        borderColor = AppColors.border;
         icon = Icons.help_outline;
         label = 'غير معروف';
         break;
@@ -563,24 +564,24 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Container(width: 40, height: 16, color: Colors.white),
-                    Container(width: 80, height: 28, color: Colors.white),
+                    Container(width: 40, height: 16, color: AppColors.surface),
+                    Container(width: 80, height: 28, color: AppColors.surface),
                   ],
                 ),
                 const SizedBox(height: 16),
                 Container(
                   width: double.infinity,
                   height: 20,
-                  color: Colors.white,
+                  color: AppColors.surface,
                 ),
                 const SizedBox(height: 8),
-                Container(width: 200, height: 20, color: Colors.white),
+                Container(width: 200, height: 20, color: AppColors.surface),
                 const Spacer(),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Container(width: 100, height: 24, color: Colors.white),
-                    Container(width: 60, height: 16, color: Colors.white),
+                    Container(width: 100, height: 24, color: AppColors.surface),
+                    Container(width: 60, height: 16, color: AppColors.surface),
                   ],
                 ),
               ],
@@ -627,25 +628,10 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
                 style: TextStyle(fontSize: 14, color: AppColors.inkMuted),
               ),
               const SizedBox(height: 24),
-              SizedBox(
-                width: 200,
-                height: 52,
-                child: ElevatedButton(
-                  onPressed: () => Navigator.pushNamed(context, '/new_request'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.statusInProgress,
-                    shape: const StadiumBorder(),
-                    elevation: 0,
-                  ),
-                  child: const Text(
-                    'إنشاء طلب جديد',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
+              PrimaryGradientButton(
+                label: 'إنشاء طلب جديد',
+                icon: Icons.add,
+                onPressed: () => Navigator.pushNamed(context, '/new_request'),
               ),
             ],
           ),
@@ -657,64 +643,10 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
   Widget _buildErrorState() {
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
       children: [
-        SizedBox(height: MediaQuery.of(context).size.height * 0.15),
-        Center(
-          child: Column(
-            children: [
-              Container(
-                width: 72,
-                height: 72,
-                decoration: BoxDecoration(
-                  color: AppColors.error.withValues(alpha: 0.08), // error tint
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.error_outline,
-                  size: 36,
-                  color: AppColors.error, // error solid
-                ),
-              ),
-              const SizedBox(height: 24),
-              const Text(
-                'فشل تحميل الطلبات',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.ink,
-                ),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'حدث خطأ في الاتصال بالخادم. يرجى المحاولة مرة أخرى.',
-                style: TextStyle(fontSize: 14, color: AppColors.inkMuted),
-              ),
-              const SizedBox(height: 24),
-              SizedBox(
-                width: 160,
-                height: 52,
-                child: OutlinedButton(
-                  onPressed: _fetchRequests,
-                  style: OutlinedButton.styleFrom(
-                    side: const BorderSide(
-                      color: AppColors.statusNew,
-                      width: 1.5,
-                    ),
-                    shape: const StadiumBorder(),
-                  ),
-                  child: const Text(
-                    'إعادة المحاولة',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.statusNew,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
+        SizedBox(height: MediaQuery.of(context).size.height * 0.12),
+        ErrorStateCard(message: 'فشل تحميل الطلبات', onRetry: _fetchRequests),
       ],
     );
   }

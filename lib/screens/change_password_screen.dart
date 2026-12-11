@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:university_services/core/api.dart';
 import 'package:university_services/core/app_theme.dart';
 import 'package:university_services/core/helpers.dart';
+import 'package:university_services/core/widgets/primary_gradient_button.dart';
 
 class ChangePasswordScreen extends StatefulWidget {
   const ChangePasswordScreen({super.key});
@@ -169,7 +170,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     showDialog(
       context: context,
       barrierDismissible: false,
-      barrierColor: const Color(0x731C1917),
+      barrierColor: AppColors.scrim,
       builder: (dialogContext) {
         return PopScope(
           canPop: false,
@@ -177,9 +178,9 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
             textDirection: TextDirection.rtl,
             child: Dialog(
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(24),
+                borderRadius: BorderRadius.circular(AppRadius.xl),
               ),
-              backgroundColor: Colors.white,
+              backgroundColor: AppColors.surface,
               child: Padding(
                 padding: const EdgeInsets.all(24.0),
                 child: Column(
@@ -190,12 +191,12 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                       width: 72,
                       height: 72,
                       decoration: const BoxDecoration(
-                        color: Color(0xFF16A34A), // success solid
+                        color: AppColors.success, // success solid
                         shape: BoxShape.circle,
                       ),
                       child: const Icon(
                         Icons.check,
-                        color: Colors.white,
+                        color: AppColors.surface,
                         size: 36,
                       ),
                     ),
@@ -207,7 +208,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                         fontFamily: 'IBM Plex Sans Arabic',
                         fontSize: 20,
                         fontWeight: FontWeight.w600,
-                        color: Color(0xFF1C1917),
+                        color: AppColors.textPrimary,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -218,47 +219,22 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                         fontFamily: 'IBM Plex Sans Arabic',
                         fontSize: 14,
                         height: 1.5,
-                        color: Color(0xFF57534E),
+                        color: AppColors.textSecondary,
                       ),
                     ),
                     const SizedBox(height: 24),
                     // OK Button
-                    Container(
-                      width: double.infinity,
+                    PrimaryGradientButton(
+                      label: 'حسناً',
+                      icon: Icons.check,
                       height: 52,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(14),
-                        gradient: const LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [Color(0xFFF26B0F), Color(0xFFD9480F)],
-                        ),
-                      ),
-                      child: Material(
-                        color: Colors.transparent,
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(14),
-                          onTap: () {
-                            Navigator.of(dialogContext).pop();
-                            if (!mounted) return;
-                            Navigator.of(context).pushNamedAndRemoveUntil(
-                              '/login',
-                              (route) => false,
-                            );
-                          },
-                          child: const Center(
-                            child: Text(
-                              'حسناً',
-                              style: TextStyle(
-                                fontFamily: 'IBM Plex Sans Arabic',
-                                fontSize: 16,
-                                fontWeight: FontWeight.w700,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
+                      onPressed: () {
+                        Navigator.of(dialogContext).pop();
+                        if (!mounted) return;
+                        Navigator.of(
+                          context,
+                        ).pushNamedAndRemoveUntil('/login', (route) => false);
+                      },
                     ),
                   ],
                 ),
@@ -273,15 +249,15 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   void _showDiscardDialog() {
     showDialog(
       context: context,
-      barrierColor: const Color(0x731C1917),
+      barrierColor: AppColors.scrim,
       builder: (context) {
         return Directionality(
           textDirection: TextDirection.rtl,
           child: Dialog(
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(24),
+              borderRadius: BorderRadius.circular(AppRadius.xl),
             ),
-            backgroundColor: Colors.white,
+            backgroundColor: AppColors.surface,
             child: Padding(
               padding: const EdgeInsets.all(24.0),
               child: Column(
@@ -294,7 +270,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                       fontFamily: 'IBM Plex Sans Arabic',
                       fontSize: 18,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF1C1917),
+                      color: AppColors.textPrimary,
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -304,7 +280,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                       fontFamily: 'IBM Plex Sans Arabic',
                       fontSize: 14,
                       height: 1.5,
-                      color: Color(0xFF57534E),
+                      color: AppColors.textSecondary,
                     ),
                   ),
                   const SizedBox(height: 24),
@@ -314,17 +290,17 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                         child: Container(
                           height: 48,
                           decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(14),
+                            color: AppColors.surface,
+                            borderRadius: BorderRadius.circular(AppRadius.sm),
                             border: Border.all(
-                              color: const Color(0xFFDC2626),
-                              width: 1.5,
+                              color: AppColors.error,
+                              width: 1,
                             ),
                           ),
                           child: Material(
                             color: Colors.transparent,
                             child: InkWell(
-                              borderRadius: BorderRadius.circular(14),
+                              borderRadius: BorderRadius.circular(AppRadius.sm),
                               onTap: () {
                                 Navigator.pop(context);
                                 Navigator.pop(context);
@@ -336,7 +312,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                                     fontFamily: 'IBM Plex Sans Arabic',
                                     fontSize: 14,
                                     fontWeight: FontWeight.w700,
-                                    color: Color(0xFFDC2626),
+                                    color: AppColors.error,
                                   ),
                                 ),
                               ),
@@ -346,34 +322,11 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                       ),
                       const SizedBox(width: 12),
                       Expanded(
-                        child: Container(
+                        child: PrimaryGradientButton(
+                          label: 'متابعة التعديل',
+                          icon: Icons.edit,
                           height: 48,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(14),
-                            gradient: const LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: [Color(0xFFF26B0F), Color(0xFFD9480F)],
-                            ),
-                          ),
-                          child: Material(
-                            color: Colors.transparent,
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(14),
-                              onTap: () => Navigator.pop(context),
-                              child: const Center(
-                                child: Text(
-                                  'متابعة التعديل',
-                                  style: TextStyle(
-                                    fontFamily: 'IBM Plex Sans Arabic',
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w700,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
+                          onPressed: () => Navigator.pop(context),
                         ),
                       ),
                     ],
@@ -440,7 +393,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                         children: const [
                           Icon(
                             Icons.info_outline,
-                            color: Color(0xFFEA580C),
+                            color: AppColors.primaryDark,
                             size: 20,
                           ),
                           SizedBox(width: 8),
@@ -451,7 +404,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                                 fontFamily: 'IBM Plex Sans Arabic',
                                 fontSize: 14,
                                 height: 1.5,
-                                color: Color(0xFF9A3412), // orange-800
+                                color: AppColors.primaryDark, // orange-800
                               ),
                             ),
                           ),
@@ -564,15 +517,15 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFEF2F2),
-                          border: Border.all(color: const Color(0xFFFCA5A5)),
-                          borderRadius: BorderRadius.circular(14),
+                          color: AppColors.errorBackground,
+                          border: Border.all(color: AppColors.errorBorder),
+                          borderRadius: BorderRadius.circular(AppRadius.sm),
                         ),
                         child: Row(
                           children: [
                             const Icon(
                               Icons.error_outline,
-                              color: Color(0xFFDC2626),
+                              color: AppColors.error,
                               size: 20,
                             ),
                             const SizedBox(width: 8),
@@ -582,7 +535,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                                 style: const TextStyle(
                                   fontFamily: 'IBM Plex Sans Arabic',
                                   fontSize: 14,
-                                  color: Color(0xFF991B1B),
+                                  color: AppColors.errorText,
                                 ),
                               ),
                             ),
@@ -601,57 +554,20 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
           bottomNavigationBar: Container(
             padding: const EdgeInsets.all(20.0),
             decoration: const BoxDecoration(
-              color: Colors.white,
+              color: AppColors.surface,
               border: Border(
-                top: BorderSide(color: Color(0xFFF1E7DD), width: 1),
+                top: BorderSide(color: AppColors.border, width: 1),
               ),
-              boxShadow: [
-                BoxShadow(
-                  color: Color(0x1AC2410C),
-                  blurRadius: 24,
-                  offset: Offset(0, -8),
-                ),
-              ],
+              boxShadow: [AppDecorations.softShadow],
             ),
             child: SafeArea(
               top: false,
-              child: Container(
+              child: PrimaryGradientButton(
+                label: 'تحديث كلمة المرور',
+                icon: Icons.lock_reset,
                 height: 52,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(14),
-                  gradient: const LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [Color(0xFFF26B0F), Color(0xFFD9480F)],
-                  ),
-                ),
-                child: Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(14),
-                    onTap: _isSaving ? null : _handleUpdate,
-                    child: Center(
-                      child: _isSaving
-                          ? const SizedBox(
-                              width: 24,
-                              height: 24,
-                              child: CircularProgressIndicator(
-                                color: Colors.white,
-                                strokeWidth: 2.5,
-                              ),
-                            )
-                          : const Text(
-                              'تحديث كلمة المرور',
-                              style: TextStyle(
-                                fontFamily: 'IBM Plex Sans Arabic',
-                                fontSize: 16,
-                                fontWeight: FontWeight.w700,
-                                color: Colors.white,
-                              ),
-                            ),
-                    ),
-                  ),
-                ),
+                onPressed: _isSaving ? null : _handleUpdate,
+                isLoading: _isSaving,
               ),
             ),
           ),

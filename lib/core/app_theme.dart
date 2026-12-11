@@ -1,53 +1,12 @@
 import 'package:flutter/material.dart';
 
-// Brand and semantic colour tokens.
-class AppColors {
-  static const Color primary = Color(0xFFF97316);
-  static const Color primaryDark = Color(0xFFE8590C);
-  static const Color primarySoft = Color(0xFFFFEDD5);
-  static const Color ink = Color(0xFF1E293B);
-  static const Color inkMuted = Color(0xFF57534E);
-  static const Color taupe = Color(0xFFA8998A);
-  static const Color background = Color(0xFFF5F3EE);
-  static const Color surface = Color(0xFFFFFFFF);
-  static const Color error = Color(0xFFDC2626);
-  static const Color success = Color(0xFF16A34A);
-  static const Color onPrimary = ink;
+export 'theme/app_colors.dart';
+export 'theme/app_decorations.dart';
 
-  // Status colours copied from the existing screen badge implementations.
-  static const Color statusNew = Color(0xFFC2410C);
-  static const Color statusInProgress = Color(0xFFF26B0F);
-  static const Color statusResolved = Color(0xFF166534);
-  static const Color statusClosed = Color(0xFF57534E);
-  static const Color statusUnknown = Color(0xFF78716C);
+import 'theme/app_colors.dart';
+import 'theme/app_decorations.dart';
 
-  // Priority colours copied from the existing priority chips.
-  static const Color priorityHigh = Color(0xFFFED7AA);
-  static const Color priorityMedium = Color(0xFFFFEDD5);
-  static const Color priorityLow = Color(0xFFC2410C);
-}
-
-// Shared corner radius tokens.
-class AppRadius {
-  static const double input = 14;
-  static const double button = 16;
-  static const double card = 20;
-  static const double dialog = 24;
-  static const double sheet = 28;
-  static const double pill = 999;
-}
-
-// Shared border tokens.
-class AppBorders {
-  static const BorderSide outline = BorderSide(
-    color: AppColors.ink,
-    width: 1.5,
-  );
-  static const BorderSide hairline = BorderSide(
-    color: Color(0x66A8998A),
-    width: 1,
-  );
-}
+// Brand and semantic colour tokens are exported from app_colors.dart.
 
 class AppTheme {
   static const String fontFamily = 'IBM Plex Sans Arabic';
@@ -123,7 +82,6 @@ class AppTheme {
 
     final buttonShape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(AppRadius.button),
-      side: AppBorders.outline,
     );
 
     final primaryButtonStyle = ButtonStyle(
@@ -133,13 +91,8 @@ class AppTheme {
         }
         return AppColors.primary;
       }),
-      foregroundColor: WidgetStateProperty.resolveWith((states) {
-        if (states.contains(WidgetState.disabled)) {
-          return AppColors.taupe;
-        }
-        return AppColors.onPrimary;
-      }),
-      minimumSize: const WidgetStatePropertyAll(Size(0, 52)),
+      foregroundColor: const WidgetStatePropertyAll(AppColors.surface),
+      minimumSize: const WidgetStatePropertyAll(Size(0, 56)),
       shape: WidgetStatePropertyAll(buttonShape),
       elevation: const WidgetStatePropertyAll(0),
       textStyle: const WidgetStatePropertyAll(labelLarge),
@@ -148,10 +101,7 @@ class AppTheme {
       ),
     );
 
-    final inputBorder = BorderSide(
-      color: AppColors.ink.withValues(alpha: 0.35),
-      width: 1.5,
-    );
+    final inputBorder = const BorderSide(color: AppColors.border, width: 1);
 
     // Component themes.
     return ThemeData(
@@ -161,27 +111,34 @@ class AppTheme {
       colorScheme: const ColorScheme(
         brightness: Brightness.light,
         primary: AppColors.primary,
-        onPrimary: AppColors.onPrimary,
-        secondary: AppColors.ink,
+        onPrimary: AppColors.surface,
+        secondary: AppColors.primaryDark,
         onSecondary: AppColors.surface,
         error: AppColors.error,
-        onError: Colors.white,
+        onError: AppColors.surface,
         surface: AppColors.surface,
-        onSurface: AppColors.ink,
-        outline: AppColors.ink,
+        onSurface: AppColors.textPrimary,
+        outline: AppColors.border,
+        outlineVariant: AppColors.border,
       ),
       textTheme: textTheme,
 
       // App bar theme.
-      appBarTheme: AppBarTheme(
+      appBarTheme: const AppBarTheme(
         backgroundColor: AppColors.surface,
-        foregroundColor: AppColors.ink,
+        foregroundColor: AppColors.textPrimary,
         elevation: 0,
-        scrolledUnderElevation: 0,
+        scrolledUnderElevation: 2,
+        shadowColor: AppColors.shadow,
         centerTitle: true,
-        titleTextStyle: titleLarge,
-        shape: Border(bottom: AppBorders.hairline),
-        iconTheme: const IconThemeData(color: AppColors.ink),
+        titleTextStyle: TextStyle(
+          fontFamily: 'IBM Plex Sans Arabic',
+          fontSize: 20,
+          height: 1.5,
+          fontWeight: FontWeight.w700,
+          color: AppColors.textPrimary,
+        ),
+        iconTheme: IconThemeData(color: AppColors.textPrimary),
       ),
 
       // Button themes.
@@ -190,10 +147,12 @@ class AppTheme {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: ButtonStyle(
           backgroundColor: const WidgetStatePropertyAll(Colors.transparent),
-          foregroundColor: const WidgetStatePropertyAll(AppColors.ink),
-          minimumSize: const WidgetStatePropertyAll(Size(0, 52)),
+          foregroundColor: const WidgetStatePropertyAll(AppColors.primary),
+          minimumSize: const WidgetStatePropertyAll(Size(0, 56)),
           shape: WidgetStatePropertyAll(buttonShape),
-          side: const WidgetStatePropertyAll(AppBorders.outline),
+          side: const WidgetStatePropertyAll(
+            BorderSide(color: AppColors.primary, width: 1),
+          ),
           elevation: const WidgetStatePropertyAll(0),
           textStyle: const WidgetStatePropertyAll(labelLarge),
         ),
@@ -223,15 +182,15 @@ class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadius.input),
-          borderSide: const BorderSide(color: AppColors.primary, width: 2),
+          borderSide: const BorderSide(color: AppColors.primary, width: 1),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadius.input),
-          borderSide: const BorderSide(color: AppColors.error, width: 1.5),
+          borderSide: const BorderSide(color: AppColors.error, width: 1),
         ),
         focusedErrorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadius.input),
-          borderSide: const BorderSide(color: AppColors.error, width: 1.5),
+          borderSide: const BorderSide(color: AppColors.error, width: 1),
         ),
         hintStyle: const TextStyle(color: AppColors.taupe),
         labelStyle: const TextStyle(color: AppColors.inkMuted),
@@ -245,8 +204,8 @@ class AppTheme {
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.card),
-          side: AppBorders.outline,
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          side: const BorderSide(color: AppColors.border, width: 1),
         ),
       ),
       chipTheme: ChipThemeData(
@@ -277,7 +236,7 @@ class AppTheme {
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         backgroundColor: AppColors.ink,
-        contentTextStyle: bodyMedium.copyWith(color: Colors.white),
+        contentTextStyle: bodyMedium.copyWith(color: AppColors.surface),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.input),
         ),
@@ -352,7 +311,7 @@ class AppTheme {
         labelColor: AppColors.ink,
         unselectedLabelColor: AppColors.taupe,
         indicator: const UnderlineTabIndicator(
-          borderSide: BorderSide(color: AppColors.primary, width: 3),
+          borderSide: BorderSide(color: AppColors.primary, width: 1),
         ),
         indicatorSize: TabBarIndicatorSize.tab,
         dividerColor: Colors.transparent,

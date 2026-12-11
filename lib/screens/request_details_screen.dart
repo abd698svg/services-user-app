@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../core/api.dart';
 import '../core/helpers.dart';
 import '../core/app_theme.dart';
+import '../core/widgets/error_state_card.dart';
 
 class RequestDetailsScreen extends StatefulWidget {
   const RequestDetailsScreen({super.key});
@@ -376,10 +377,7 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  Divider(
-                    color: AppColors.taupe.withValues(alpha: 0.35),
-                    height: 1,
-                  ),
+                  Divider(color: AppColors.border, height: 1),
                   const SizedBox(height: 16),
                   Text(
                     _item['description'],
@@ -536,9 +534,10 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(AppRadius.card),
-        border: Border.all(color: AppColors.taupe.withValues(alpha: 0.35)),
+        border: const Border.fromBorderSide(AppBorders.outline),
+        boxShadow: const [AppDecorations.softShadow],
       ),
       child: child,
     );
@@ -637,7 +636,7 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
 
     switch (status) {
       case 'new':
-        bgColor = Colors.white;
+        bgColor = AppColors.surface;
         textColor = AppColors.statusNew;
         borderColor = AppColors.priorityHigh;
         icon = Icons.fiber_new;
@@ -646,7 +645,7 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
       case 'in_progress':
         isGradient = true;
         bgColor = Colors.transparent;
-        textColor = Colors.white;
+        textColor = AppColors.surface;
         borderColor = Colors.transparent;
         icon = Icons.autorenew;
         label = 'قيد التنفيذ';
@@ -867,62 +866,12 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
   Widget _buildErrorState() {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(20.0),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 72,
-              height: 72,
-              decoration: BoxDecoration(
-                color: AppColors.error.withValues(alpha: 0.08),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.error_outline,
-                size: 36,
-                color: AppColors.error,
-              ),
-            ),
-            const SizedBox(height: 24),
-            const Text(
-              'تعذر تحميل تفاصيل الطلب',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-                color: AppColors.ink,
-              ),
-            ),
-            const SizedBox(height: 8),
-            const Text(
+        padding: const EdgeInsets.all(20),
+        child: ErrorStateCard(
+          title: 'تعذر تحميل تفاصيل الطلب',
+          message:
               'ليس لديك صلاحية للوصول إلى هذا الطلب أو حدث خطأ في الاتصال.',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 14, color: AppColors.inkMuted),
-            ),
-            const SizedBox(height: 24),
-            SizedBox(
-              width: 160,
-              height: 52,
-              child: OutlinedButton(
-                onPressed: _fetchRequestDetails,
-                style: OutlinedButton.styleFrom(
-                  side: const BorderSide(
-                    color: AppColors.statusNew,
-                    width: 1.5,
-                  ),
-                  shape: const StadiumBorder(),
-                ),
-                child: const Text(
-                  'إعادة المحاولة',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.statusNew,
-                  ),
-                ),
-              ),
-            ),
-          ],
+          onRetry: _fetchRequestDetails,
         ),
       ),
     );
@@ -996,7 +945,7 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
         height: 120,
         decoration: BoxDecoration(
           color: AppColors.primarySoft,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppRadius.sm),
           border: Border.all(color: AppColors.priorityHigh),
         ),
         child: const Center(
@@ -1012,7 +961,7 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
         height: 120,
         decoration: BoxDecoration(
           color: AppColors.primarySoft,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppRadius.sm),
           border: Border.all(color: AppColors.priorityHigh),
         ),
         child: Column(
@@ -1031,10 +980,7 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
               child: OutlinedButton(
                 onPressed: _fetchAttachment,
                 style: OutlinedButton.styleFrom(
-                  side: const BorderSide(
-                    color: AppColors.statusNew,
-                    width: 1.5,
-                  ),
+                  side: const BorderSide(color: AppColors.statusNew, width: 1),
                   shape: const StadiumBorder(),
                 ),
                 child: const Text(
@@ -1058,7 +1004,7 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
         height: 120,
         decoration: BoxDecoration(
           color: AppColors.primarySoft,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppRadius.sm),
           border: Border.all(color: AppColors.priorityHigh),
         ),
         child: Row(
@@ -1067,7 +1013,7 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
               width: 120,
               height: 120,
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(AppRadius.sm),
                 image: DecorationImage(
                   image: MemoryImage(_attachmentBytes!),
                   fit: BoxFit.cover,

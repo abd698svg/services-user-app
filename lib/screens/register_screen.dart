@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:university_services/core/api.dart';
 import 'package:university_services/core/app_theme.dart';
 import 'package:university_services/core/helpers.dart';
+import 'package:university_services/core/widgets/primary_gradient_button.dart';
 import 'package:university_services/widgets/university_mascot_widget.dart';
 
 class RegisterScreen extends StatefulWidget {
@@ -55,7 +56,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
     _cooldownTimer?.cancel();
     setState(() {
       _cooldownSeconds = seconds;
-      _errorMessage = 'تم تجاوز عدد المحاولات. حاول مرة أخرى بعد $_cooldownSeconds ثانية.';
+      _errorMessage =
+          'تم تجاوز عدد المحاولات. حاول مرة أخرى بعد $_cooldownSeconds ثانية.';
     });
     _cooldownTimer = Timer.periodic(const Duration(seconds: 1), (t) {
       if (!mounted) {
@@ -69,7 +71,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
           _errorMessage = null;
           t.cancel();
         } else {
-          _errorMessage = 'تم تجاوز عدد المحاولات. حاول مرة أخرى بعد $_cooldownSeconds ثانية.';
+          _errorMessage =
+              'تم تجاوز عدد المحاولات. حاول مرة أخرى بعد $_cooldownSeconds ثانية.';
         }
       });
     });
@@ -142,7 +145,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
         final decoded = Api.decode(response);
         setState(() {
           _fieldErrors = fieldErrors(decoded);
-          final hasFieldErrors = _fieldErrors.containsKey('full_name') ||
+          final hasFieldErrors =
+              _fieldErrors.containsKey('full_name') ||
               _fieldErrors.containsKey('student_id') ||
               _fieldErrors.containsKey('email') ||
               _fieldErrors.containsKey('password');
@@ -167,7 +171,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
         setState(() {
           _errorMessage = response.statusCode >= 500
               ? messageForCode('server_error')
-              : messageForCode(code, fallback: Api.decode(response)['message']?.toString());
+              : messageForCode(
+                  code,
+                  fallback: Api.decode(response)['message']?.toString(),
+                );
           _isLoading = false;
         });
       }
@@ -210,13 +217,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
           ),
           title: Text(
             'إنشاء حساب جديد',
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 22),
+            style: Theme.of(context).textTheme.titleLarge
+                ?.copyWith(fontSize: 22),
           ),
           centerTitle: true,
         ),
         body: SafeArea(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 24.0),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 24.0,
+              vertical: 24.0,
+            ),
             child: Form(
               key: _formKey,
               child: Column(
@@ -335,7 +346,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       prefixIcon: const Icon(Icons.lock_outline, size: 20),
                       suffixIcon: IconButton(
                         icon: Icon(
-                          _obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                          _obscurePassword
+                              ? Icons.visibility_off_outlined
+                              : Icons.visibility_outlined,
                           size: 20,
                         ),
                         onPressed: () {
@@ -370,7 +383,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       prefixIcon: const Icon(Icons.lock_outline, size: 20),
                       suffixIcon: IconButton(
                         icon: Icon(
-                          _obscureConfirmPassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                          _obscureConfirmPassword
+                              ? Icons.visibility_off_outlined
+                              : Icons.visibility_outlined,
                           size: 20,
                         ),
                         onPressed: () {
@@ -399,20 +414,26 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.error.withValues(alpha: 0.08),
+                        color: Theme.of(context).colorScheme.error
+                            .withValues(alpha: 0.08),
                         border: Border.fromBorderSide(AppBorders.outline),
                         borderRadius: BorderRadius.circular(AppRadius.card),
                       ),
                       child: Row(
                         children: [
-                          Icon(Icons.error_outline, color: Theme.of(context).colorScheme.error, size: 20),
+                          Icon(
+                            Icons.error_outline,
+                            color: Theme.of(context).colorScheme.error,
+                            size: 20,
+                          ),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Text(
                               _errorMessage!,
-                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                color: Theme.of(context).colorScheme.error,
-                              ),
+                              style: Theme.of(context).textTheme.bodyMedium
+                                  ?.copyWith(
+                                    color: Theme.of(context).colorScheme.error,
+                                  ),
                             ),
                           ),
                         ],
@@ -422,22 +443,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   ],
 
                   // Register Button
-                  SizedBox(
+                  PrimaryGradientButton(
+                    label: 'إنشاء الحساب',
+                    icon: Icons.person_add_alt_1,
                     height: 52,
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      onPressed: (_isLoading || _cooldownSeconds > 0) ? null : _handleRegister,
-                      child: _isLoading
-                          ? SizedBox(
-                              height: 20,
-                              width: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Theme.of(context).colorScheme.onPrimary,
-                              ),
-                            )
-                          : const Text('إنشاء الحساب'),
-                    ),
+                    onPressed: (_isLoading || _cooldownSeconds > 0)
+                        ? null
+                        : _handleRegister,
+                    isLoading: _isLoading,
                   ),
                   const SizedBox(height: 16),
 

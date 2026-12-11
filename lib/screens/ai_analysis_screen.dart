@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../core/app_theme.dart';
+import '../core/widgets/error_state_card.dart';
+import '../core/widgets/primary_gradient_button.dart';
+
 class AiAnalysisScreen extends StatefulWidget {
   const AiAnalysisScreen({Key? key}) : super(key: key);
 
@@ -61,13 +65,13 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: const Color(0xFFFFFBF7),
+        backgroundColor: AppColors.background,
         appBar: AppBar(
-          backgroundColor: Colors.white,
+          backgroundColor: AppColors.surface,
           elevation: 0,
           scrolledUnderElevation: 0,
           leading: IconButton(
-            icon: const Icon(Icons.arrow_back, color: Color(0xFF1C1917)),
+            icon: const Icon(Icons.arrow_back, color: AppColors.textPrimary),
             onPressed: () => Navigator.pop(context),
           ),
           title: const Text(
@@ -76,7 +80,7 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
               fontFamily: 'IBM Plex Sans Arabic',
               fontSize: 22,
               fontWeight: FontWeight.w600,
-              color: Color(0xFF1C1917),
+              color: AppColors.textPrimary,
             ),
           ),
           centerTitle: true,
@@ -89,22 +93,24 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
                 style: TextStyle(
                   fontFamily: 'IBM Plex Sans Arabic',
                   fontSize: 12,
-                  color: Color(0xFFDC2626),
+                  color: AppColors.error,
                 ),
               ),
             ),
           ],
           bottom: const PreferredSize(
             preferredSize: Size.fromHeight(1),
-            child: Divider(color: Color(0xFFF1E7DD), height: 1, thickness: 1),
+            child: Divider(color: AppColors.border, height: 1, thickness: 1),
           ),
         ),
         body: _isLoading
             ? _buildLoadingState()
             : _hasError
-                ? _buildErrorState()
-                : _buildContent(),
-        bottomNavigationBar: (!_isLoading && !_hasError) ? _buildBottomActions() : null,
+            ? _buildErrorState()
+            : _buildContent(),
+        bottomNavigationBar: (!_isLoading && !_hasError)
+            ? _buildBottomActions()
+            : null,
       ),
     );
   }
@@ -119,16 +125,25 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFFF7ED), // orange-50
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: const Color(0xFFFED7AA)), // orange-200
+                  color: AppColors.primarySoft, // orange-50
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                  border: Border.all(
+                    color: AppColors.priorityHigh,
+                  ), // orange-200
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: const [
-                    Icon(Icons.auto_awesome, size: 16, color: Color(0xFFF97316)),
+                    Icon(
+                      Icons.auto_awesome,
+                      size: 16,
+                      color: AppColors.primary,
+                    ),
                     SizedBox(width: 6),
                     Text(
                       'اقتراح الذكاء الاصطناعي',
@@ -136,7 +151,7 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
                         fontFamily: 'IBM Plex Sans Arabic',
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: Color(0xFF9A3412), // orange-800
+                        color: AppColors.primaryDark, // orange-800
                       ),
                     ),
                   ],
@@ -150,7 +165,7 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
             style: TextStyle(
               fontFamily: 'IBM Plex Sans Arabic',
               fontSize: 12,
-              color: Color(0xFF78716C), // ink-muted
+              color: AppColors.textSecondary, // ink-muted
             ),
           ),
           const SizedBox(height: 24),
@@ -166,7 +181,7 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
                     fontFamily: 'IBM Plex Sans Arabic',
                     fontSize: 18,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFF1C1917),
+                    color: AppColors.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -182,14 +197,14 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
                       style: TextStyle(
                         fontFamily: 'IBM Plex Sans Arabic',
                         fontSize: 14,
-                        color: Color(0xFF57534E),
+                        color: AppColors.textSecondary,
                       ),
                     ),
                     _buildPriorityChip(aiData['priority']),
                   ],
                 ),
                 const SizedBox(height: 16),
-                const Divider(color: Color(0xFFF1E7DD), height: 1),
+                const Divider(color: AppColors.border, height: 1),
                 const SizedBox(height: 16),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -199,20 +214,29 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
                       style: TextStyle(
                         fontFamily: 'IBM Plex Sans Arabic',
                         fontSize: 14,
-                        color: Color(0xFF57534E),
+                        color: AppColors.textSecondary,
                       ),
                     ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFFFF7ED), // orange-50
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(color: const Color(0xFFFED7AA)), // orange-200
+                        color: AppColors.primarySoft, // orange-50
+                        borderRadius: BorderRadius.circular(AppRadius.pill),
+                        border: Border.all(
+                          color: AppColors.priorityHigh,
+                        ), // orange-200
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.business_outlined, size: 14, color: Color(0xFFC2410C)),
+                          const Icon(
+                            Icons.business_outlined,
+                            size: 14,
+                            color: AppColors.statusNew,
+                          ),
                           const SizedBox(width: 4),
                           Text(
                             aiData['suggested_department'],
@@ -220,7 +244,7 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
                               fontFamily: 'IBM Plex Sans Arabic',
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
-                              color: Color(0xFFC2410C), // orange-700
+                              color: AppColors.statusNew, // orange-700
                             ),
                           ),
                         ],
@@ -244,12 +268,12 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
                       Container(
                         padding: const EdgeInsets.all(8),
                         decoration: const BoxDecoration(
-                          color: Color(0xFFF0FDF4), // success tint
+                          color: AppColors.successBackground, // success tint
                           shape: BoxShape.circle,
                         ),
                         child: const Icon(
                           Icons.lightbulb_outline,
-                          color: Color(0xFF16A34A), // success solid
+                          color: AppColors.success, // success solid
                           size: 20,
                         ),
                       ),
@@ -261,7 +285,7 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
                             fontFamily: 'IBM Plex Sans Arabic',
                             fontSize: 18,
                             fontWeight: FontWeight.w600,
-                            color: Color(0xFF1C1917),
+                            color: AppColors.textPrimary,
                           ),
                         ),
                       ),
@@ -280,7 +304,7 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
                             height: 24,
                             margin: const EdgeInsets.only(top: 2),
                             decoration: const BoxDecoration(
-                              color: Color(0xFFFFEDD5), // orange-100
+                              color: AppColors.primaryLight, // orange-100
                               shape: BoxShape.circle,
                             ),
                             child: Center(
@@ -290,7 +314,7 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
                                   fontFamily: 'IBM Plex Sans Arabic',
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
-                                  color: Color(0xFFC2410C),
+                                  color: AppColors.statusNew,
                                 ),
                               ),
                             ),
@@ -303,7 +327,7 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
                                 fontFamily: 'IBM Plex Sans Arabic',
                                 fontSize: 14,
                                 height: 1.5,
-                                color: Color(0xFF57534E),
+                                color: AppColors.textSecondary,
                               ),
                             ),
                           ),
@@ -316,23 +340,32 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
                   Row(
                     children: [
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
                         decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(999),
-                          border: Border.all(color: const Color(0xFFF1E7DD)), // border-soft
+                          color: AppColors.surface,
+                          borderRadius: BorderRadius.circular(AppRadius.pill),
+                          border: Border.all(
+                            color: AppColors.border,
+                          ), // border-soft
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(Icons.description_outlined, size: 14, color: Color(0xFF78716C)),
+                            const Icon(
+                              Icons.description_outlined,
+                              size: 14,
+                              color: AppColors.textSecondary,
+                            ),
                             const SizedBox(width: 6),
                             Text(
                               'المصدر: ${aiData['source_title']}',
                               style: const TextStyle(
                                 fontFamily: 'IBM Plex Sans Arabic',
                                 fontSize: 12,
-                                color: Color(0xFF57534E), // ink-secondary
+                                color: AppColors.textSecondary, // ink-secondary
                               ),
                             ),
                           ],
@@ -348,7 +381,11 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
             _buildSectionCard(
               child: Column(
                 children: [
-                  const Icon(Icons.menu_book_outlined, size: 48, color: Color(0xFFA8A29E)),
+                  const Icon(
+                    Icons.menu_book_outlined,
+                    size: 48,
+                    color: AppColors.textSecondary,
+                  ),
                   const SizedBox(height: 16),
                   const Text(
                     'لم نجد إرشادات مناسبة في قاعدة المعرفة',
@@ -357,7 +394,7 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
                       fontFamily: 'IBM Plex Sans Arabic',
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF1C1917),
+                      color: AppColors.textPrimary,
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -367,7 +404,7 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
                     style: TextStyle(
                       fontFamily: 'IBM Plex Sans Arabic',
                       fontSize: 14,
-                      color: Color(0xFF57534E),
+                      color: AppColors.textSecondary,
                     ),
                   ),
                 ],
@@ -375,7 +412,7 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
             ),
           ],
           const SizedBox(height: 24),
-          
+
           // Edit Request Button
           Center(
             child: TextButton.icon(
@@ -383,14 +420,18 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
                 // Navigate back to S07 (New Request)
                 Navigator.pop(context);
               },
-              icon: const Icon(Icons.edit_outlined, color: Color(0xFFC2410C), size: 20),
+              icon: const Icon(
+                Icons.edit_outlined,
+                color: AppColors.statusNew,
+                size: 20,
+              ),
               label: const Text(
                 'تعديل الطلب',
                 style: TextStyle(
                   fontFamily: 'IBM Plex Sans Arabic',
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
-                  color: Color(0xFFC2410C), // orange-700
+                  color: AppColors.statusNew, // orange-700
                 ),
               ),
             ),
@@ -405,15 +446,9 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
     return Container(
       padding: const EdgeInsets.all(20.0),
       decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: Color(0xFFF1E7DD), width: 1)),
-        boxShadow: [
-          BoxShadow(
-            color: Color(0x1AC2410C), // elevation 2 shadow
-            blurRadius: 24,
-            offset: Offset(0, -8),
-          ),
-        ],
+        color: AppColors.surface,
+        border: Border(top: BorderSide(color: AppColors.border, width: 1)),
+        boxShadow: [AppDecorations.softShadow],
       ),
       child: SafeArea(
         top: false,
@@ -421,38 +456,14 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             // Primary Action: I Still Need Help
-            Container(
-              width: double.infinity,
+            PrimaryGradientButton(
+              label: 'أحتاج إلى مساعدة إضافية',
+              icon: Icons.add,
               height: 52,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(14),
-                gradient: const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [Color(0xFFF26B0F), Color(0xFFD9480F)],
-                ),
-              ),
-              child: Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(14),
-                  onTap: () {
-                    // Navigate to C01 (Confirm Submission)
-                    // Navigator.pushNamed(context, '/confirm_submission');
-                  },
-                  child: const Center(
-                    child: Text(
-                      'أحتاج إلى مساعدة إضافية',
-                      style: TextStyle(
-                        fontFamily: 'IBM Plex Sans Arabic',
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
+              onPressed: () {
+                // Navigate to C01 (Confirm Submission)
+                // Navigator.pushNamed(context, '/confirm_submission');
+              },
             ),
             const SizedBox(height: 12),
             // Secondary Action: This Solved My Issue
@@ -460,19 +471,26 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
               width: double.infinity,
               height: 52,
               decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFFEA580C), width: 1.5), // orange-600
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(AppRadius.sm),
+                border: Border.all(
+                  color: AppColors.primaryDark,
+                  width: 1,
+                ), // orange-600
               ),
               child: Material(
                 color: Colors.transparent,
                 child: InkWell(
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
                   onTap: () {
                     // Ends the help journey, navigate to Home
                     // Navigator.popUntil(context, ModalRoute.withName('/home'));
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('تم إغلاق الطلب بنجاح. نتمنى لك يوماً سعيداً!')),
+                      const SnackBar(
+                        content: Text(
+                          'تم إغلاق الطلب بنجاح. نتمنى لك يوماً سعيداً!',
+                        ),
+                      ),
                     );
                   },
                   child: const Center(
@@ -482,7 +500,7 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
                         fontFamily: 'IBM Plex Sans Arabic',
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
-                        color: Color(0xFFC2410C), // orange-700
+                        color: AppColors.statusNew, // orange-700
                       ),
                     ),
                   ),
@@ -500,16 +518,10 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFF1E7DD)),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x0F7C2D12),
-            blurRadius: 8,
-            offset: Offset(0, 2),
-          ),
-        ],
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: AppColors.border),
+        boxShadow: const [AppDecorations.softShadow],
       ),
       child: child,
     );
@@ -524,7 +536,7 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
           style: const TextStyle(
             fontFamily: 'IBM Plex Sans Arabic',
             fontSize: 14,
-            color: Color(0xFF57534E),
+            color: AppColors.textSecondary,
           ),
         ),
         Text(
@@ -533,7 +545,7 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
             fontFamily: 'IBM Plex Sans Arabic',
             fontSize: 14,
             fontWeight: FontWeight.w600,
-            color: Color(0xFF1C1917),
+            color: AppColors.textPrimary,
           ),
         ),
       ],
@@ -542,10 +554,14 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
 
   String _getTypeLabel(String type) {
     switch (type) {
-      case 'Issue': return 'مشكلة تقنية';
-      case 'Service Request': return 'طلب خدمة';
-      case 'Inquiry': return 'استفسار';
-      default: return type;
+      case 'Issue':
+        return 'مشكلة تقنية';
+      case 'Service Request':
+        return 'طلب خدمة';
+      case 'Inquiry':
+        return 'استفسار';
+      default:
+        return type;
     }
   }
 
@@ -556,19 +572,19 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
 
     switch (priority) {
       case 'High':
-        bgColor = const Color(0xFFFED7AA); // orange-200
-        textColor = const Color(0xFF9A3412); // orange-800
+        bgColor = AppColors.priorityHigh; // orange-200
+        textColor = AppColors.primaryDark; // orange-800
         label = 'عالية';
         break;
       case 'Medium':
-        bgColor = const Color(0xFFFFEDD5); // orange-100
-        textColor = const Color(0xFF9A3412);
+        bgColor = AppColors.primaryLight; // orange-100
+        textColor = AppColors.primaryDark;
         label = 'متوسطة';
         break;
       case 'Low':
       default:
         bgColor = Colors.transparent;
-        textColor = const Color(0xFFC2410C);
+        textColor = AppColors.statusNew;
         label = 'منخفضة';
         break;
     }
@@ -577,9 +593,9 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         color: bgColor,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
         border: Border.all(
-          color: priority == 'Low' ? const Color(0xFFFDBA74) : Colors.transparent,
+          color: priority == 'Low' ? AppColors.primaryMid : Colors.transparent,
         ),
       ),
       child: Text(
@@ -604,24 +620,24 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
             width: 150,
             height: 32,
             decoration: BoxDecoration(
-              color: const Color(0xFFFFF7ED),
-              borderRadius: BorderRadius.circular(999),
+              color: AppColors.primarySoft,
+              borderRadius: BorderRadius.circular(AppRadius.pill),
             ),
           ),
           const SizedBox(height: 24),
           Container(
             height: 200,
             decoration: BoxDecoration(
-              color: const Color(0xFFFFF7ED),
-              borderRadius: BorderRadius.circular(20),
+              color: AppColors.primarySoft,
+              borderRadius: BorderRadius.circular(AppRadius.lg),
             ),
           ),
           const SizedBox(height: 16),
           Container(
             height: 250,
             decoration: BoxDecoration(
-              color: const Color(0xFFFFF7ED),
-              borderRadius: BorderRadius.circular(20),
+              color: AppColors.primarySoft,
+              borderRadius: BorderRadius.circular(AppRadius.lg),
             ),
           ),
         ],
@@ -631,69 +647,25 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
 
   Widget _buildErrorState() {
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(20.0),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
         child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 72,
-              height: 72,
-              decoration: const BoxDecoration(
-                color: Color(0xFFFEF2F2), // error tint
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.error_outline,
-                size: 36,
-                color: Color(0xFFDC2626), // error
-              ),
+            ErrorStateCard(
+              message: 'تعذر إكمال التحليل الآلي. حدث انقطاع في الاتصال أو خطأ في الخدمة.',
+              onRetry: _fetchAnalysis,
+              showRetryButton: false,
             ),
             const SizedBox(height: 24),
-            const Text(
-              'تعذر إكمال التحليل الآلي',
-              style: TextStyle(
-                fontFamily: 'IBM Plex Sans Arabic',
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF1C1917),
-              ),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'حدث انقطاع في الاتصال أو خطأ في خدمة الذكاء الاصطناعي. يمكنك اختيار القسم يدوياً للمتابعة.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontFamily: 'IBM Plex Sans Arabic',
-                fontSize: 14,
-                height: 1.5,
-                color: Color(0xFF57534E),
-              ),
-            ),
-            const SizedBox(height: 32),
-            SizedBox(
-              width: double.infinity,
+            PrimaryGradientButton(
+              label: 'اختيار القسم يدوياً',
+              icon: Icons.apartment,
               height: 52,
-              child: ElevatedButton(
-                onPressed: () {
-                  // Navigate to S08 (Manual Department Selection)
-                  // Navigator.pushNamed(context, '/clarification');
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFFF26B0F),
-                  shape: const StadiumBorder(),
-                  elevation: 0,
-                ),
-                child: const Text(
-                  'اختيار القسم يدوياً',
-                  style: TextStyle(
-                    fontFamily: 'IBM Plex Sans Arabic',
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
+              onPressed: () {
+                // Navigate to S08 (Manual Department Selection)
+                // Navigator.pushNamed(context, '/clarification');
+              },
             ),
             const SizedBox(height: 12),
             SizedBox(
@@ -702,8 +674,10 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
               child: OutlinedButton(
                 onPressed: _fetchAnalysis,
                 style: OutlinedButton.styleFrom(
-                  side: const BorderSide(color: Color(0xFFC2410C), width: 1.5),
-                  shape: const StadiumBorder(),
+                  side: const BorderSide(color: AppColors.statusNew, width: 1),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                  ),
                 ),
                 child: const Text(
                   'إعادة المحاولة',
@@ -711,7 +685,7 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
                     fontFamily: 'IBM Plex Sans Arabic',
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFFC2410C),
+                    color: AppColors.statusNew,
                   ),
                 ),
               ),

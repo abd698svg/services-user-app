@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:university_services/core/api.dart';
 import 'package:university_services/core/app_theme.dart';
 import 'package:university_services/core/helpers.dart';
+import 'package:university_services/core/widgets/primary_gradient_button.dart';
 import 'package:university_services/widgets/university_mascot_widget.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -61,10 +62,7 @@ class _LoginScreenState extends State<LoginScreen> {
     try {
       final response = await Api.post(
         '/login',
-        body: {
-          'email': email,
-          'password': password,
-        },
+        body: {'email': email, 'password': password},
         auth: false,
       ).timeout(const Duration(seconds: 10));
 
@@ -107,8 +105,12 @@ class _LoginScreenState extends State<LoginScreen> {
         final decoded = Api.decode(response);
         setState(() {
           _fieldErrors = fieldErrors(decoded);
-          if (!_fieldErrors.containsKey('email') && !_fieldErrors.containsKey('password')) {
-            _errorMessage = messageForCode(code, fallback: decoded['message']?.toString());
+          if (!_fieldErrors.containsKey('email') &&
+              !_fieldErrors.containsKey('password')) {
+            _errorMessage = messageForCode(
+              code,
+              fallback: decoded['message']?.toString(),
+            );
           } else {
             _errorMessage = null;
           }
@@ -126,7 +128,10 @@ class _LoginScreenState extends State<LoginScreen> {
         setState(() {
           _errorMessage = response.statusCode >= 500
               ? messageForCode('server_error')
-              : messageForCode(code, fallback: Api.decode(response)['message']?.toString());
+              : messageForCode(
+                  code,
+                  fallback: Api.decode(response)['message']?.toString(),
+                );
           _isLoading = false;
         });
       }
@@ -165,7 +170,10 @@ class _LoginScreenState extends State<LoginScreen> {
         body: SafeArea(
           child: Center(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 24.0),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 24.0,
+                vertical: 24.0,
+              ),
               child: Form(
                 key: _formKey,
                 child: Column(
@@ -189,7 +197,8 @@ class _LoginScreenState extends State<LoginScreen> {
                     Text(
                       'مرحباً بك مجدداً',
                       textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontSize: 26),
+                      style: Theme.of(context).textTheme.headlineMedium
+                          ?.copyWith(fontSize: 26),
                     ),
                     const SizedBox(height: 8),
                     Text(
@@ -236,7 +245,9 @@ class _LoginScreenState extends State<LoginScreen> {
                         prefixIcon: const Icon(Icons.lock_outline, size: 20),
                         suffixIcon: IconButton(
                           icon: Icon(
-                            _obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                            _obscurePassword
+                                ? Icons.visibility_off_outlined
+                                : Icons.visibility_outlined,
                             size: 20,
                           ),
                           onPressed: () {
@@ -265,19 +276,27 @@ class _LoginScreenState extends State<LoginScreen> {
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.error.withValues(alpha: 0.08),
+                          color: Theme.of(context).colorScheme.error
+                              .withValues(alpha: 0.08),
                           border: Border.fromBorderSide(AppBorders.outline),
                           borderRadius: BorderRadius.circular(AppRadius.card),
                         ),
                         child: Row(
                           children: [
-                            Icon(Icons.error_outline, color: Theme.of(context).colorScheme.error, size: 20),
+                            Icon(
+                              Icons.error_outline,
+                              color: Theme.of(context).colorScheme.error,
+                              size: 20,
+                            ),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
                                 _errorMessage!,
-                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                      color: Theme.of(context).colorScheme.error,
+                                style: Theme.of(context).textTheme.bodyMedium
+                                    ?.copyWith(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .error,
                                     ),
                               ),
                             ),
@@ -288,22 +307,12 @@ class _LoginScreenState extends State<LoginScreen> {
                     ],
 
                     // Login Button
-                    SizedBox(
+                    PrimaryGradientButton(
+                      label: 'تسجيل الدخول',
+                      icon: Icons.login,
                       height: 52,
-                      width: double.infinity,
-                      child: ElevatedButton(
-                        onPressed: _isLoading ? null : _handleLogin,
-                        child: _isLoading
-                            ? SizedBox(
-                                width: 24,
-                                height: 24,
-                                child: CircularProgressIndicator(
-                                  color: Theme.of(context).colorScheme.onPrimary,
-                                  strokeWidth: 2.5,
-                                ),
-                              )
-                            : const Text('تسجيل الدخول'),
-                      ),
+                      onPressed: _isLoading ? null : _handleLogin,
+                      isLoading: _isLoading,
                     ),
                     const SizedBox(height: 24),
 

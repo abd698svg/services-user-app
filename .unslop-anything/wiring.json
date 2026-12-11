@@ -1,11 +1,183 @@
 {
   "version": 1,
   "targets": [
-    "lib/screens/home_screen.dart",
-    "lib/screens/my_requests_screen.dart",
-    "lib/screens/profile_screen.dart"
+    "lib"
   ],
   "items": [
+    {
+      "kind": "file",
+      "value": "lib/core/api.dart",
+      "file": "lib/core/api.dart",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "lib/core/app_header.dart",
+      "file": "lib/core/app_header.dart",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onTap onBack",
+      "line": 93,
+      "file": "lib/core/app_header.dart"
+    },
+    {
+      "kind": "handler",
+      "value": "onTap onTap",
+      "line": 135,
+      "file": "lib/core/app_header.dart"
+    },
+    {
+      "kind": "file",
+      "value": "lib/core/app_theme.dart",
+      "file": "lib/core/app_theme.dart",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "lib/core/convex_bottom_nav_bar.dart",
+      "file": "lib/core/convex_bottom_nav_bar.dart",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onTap onTap",
+      "line": 110,
+      "file": "lib/core/convex_bottom_nav_bar.dart"
+    },
+    {
+      "kind": "handler",
+      "value": "onTap onTap",
+      "line": 186,
+      "file": "lib/core/convex_bottom_nav_bar.dart"
+    },
+    {
+      "kind": "file",
+      "value": "lib/core/helpers.dart",
+      "file": "lib/core/helpers.dart",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "lib/core/theme/app_colors.dart",
+      "file": "lib/core/theme/app_colors.dart",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "lib/core/theme/app_decorations.dart",
+      "file": "lib/core/theme/app_decorations.dart",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "lib/core/widgets/error_state_card.dart",
+      "file": "lib/core/widgets/error_state_card.dart",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onPressed onRetry",
+      "line": 104,
+      "file": "lib/core/widgets/error_state_card.dart"
+    },
+    {
+      "kind": "file",
+      "value": "lib/core/widgets/primary_gradient_button.dart",
+      "file": "lib/core/widgets/primary_gradient_button.dart",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onTap onPressed",
+      "line": 41,
+      "file": "lib/core/widgets/primary_gradient_button.dart"
+    },
+    {
+      "kind": "file",
+      "value": "lib/main.dart",
+      "file": "lib/main.dart",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "lib/screens/ai_analysis_screen.dart",
+      "file": "lib/screens/ai_analysis_screen.dart",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onPressed _simulateAiError",
+      "line": 88,
+      "file": "lib/screens/ai_analysis_screen.dart"
+    },
+    {
+      "kind": "handler",
+      "value": "onPressed _fetchAnalysis",
+      "line": 716,
+      "file": "lib/screens/ai_analysis_screen.dart"
+    },
+    {
+      "kind": "file",
+      "value": "lib/screens/change_password_screen.dart",
+      "file": "lib/screens/change_password_screen.dart",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onPressed _isSaving",
+      "line": 575,
+      "file": "lib/screens/change_password_screen.dart"
+    },
+    {
+      "kind": "file",
+      "value": "lib/screens/clarification_screen.dart",
+      "file": "lib/screens/clarification_screen.dart",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onTap onTap",
+      "line": 484,
+      "file": "lib/screens/clarification_screen.dart"
+    },
+    {
+      "kind": "handler",
+      "value": "onTap onTap",
+      "line": 551,
+      "file": "lib/screens/clarification_screen.dart"
+    },
+    {
+      "kind": "file",
+      "value": "lib/screens/confirm_submission_screen.dart",
+      "file": "lib/screens/confirm_submission_screen.dart",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onTap _requestId.isEmpty",
+      "line": 585,
+      "file": "lib/screens/confirm_submission_screen.dart"
+    },
+    {
+      "kind": "file",
+      "value": "lib/screens/edit_profile_screen.dart",
+      "file": "lib/screens/edit_profile_screen.dart",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onTap _isSaving",
+      "line": 482,
+      "file": "lib/screens/edit_profile_screen.dart"
+    },
+    {
+      "kind": "handler",
+      "value": "onPressed _isSaving",
+      "line": 514,
+      "file": "lib/screens/edit_profile_screen.dart"
+    },
     {
       "kind": "file",
       "value": "lib/screens/home_screen.dart",
@@ -13,10 +185,16 @@
       "line": 1
     },
     {
+      "kind": "file",
+      "value": "lib/screens/login_screen.dart",
+      "file": "lib/screens/login_screen.dart",
+      "line": 1
+    },
+    {
       "kind": "handler",
-      "value": "onPressed _loadDepartments",
-      "line": 294,
-      "file": "lib/screens/home_screen.dart"
+      "value": "onPressed _isLoading",
+      "line": 314,
+      "file": "lib/screens/login_screen.dart"
     },
     {
       "kind": "file",
@@ -27,14 +205,20 @@
     {
       "kind": "handler",
       "value": "onPressed _loadMore",
-      "line": 339,
+      "line": 331,
       "file": "lib/screens/my_requests_screen.dart"
     },
     {
+      "kind": "file",
+      "value": "lib/screens/new_request_screen.dart",
+      "file": "lib/screens/new_request_screen.dart",
+      "line": 1
+    },
+    {
       "kind": "handler",
-      "value": "onPressed _fetchRequests",
-      "line": 707,
-      "file": "lib/screens/my_requests_screen.dart"
+      "value": "onTap _pickImage",
+      "line": 743,
+      "file": "lib/screens/new_request_screen.dart"
     },
     {
       "kind": "file",
@@ -44,15 +228,63 @@
     },
     {
       "kind": "handler",
-      "value": "onPressed _fetchUserData",
-      "line": 280,
+      "value": "onTap _showLogoutDialog",
+      "line": 378,
       "file": "lib/screens/profile_screen.dart"
     },
     {
+      "kind": "file",
+      "value": "lib/screens/register_screen.dart",
+      "file": "lib/screens/register_screen.dart",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "lib/screens/request_details_screen.dart",
+      "file": "lib/screens/request_details_screen.dart",
+      "line": 1
+    },
+    {
       "kind": "handler",
-      "value": "onTap _showLogoutDialog",
-      "line": 412,
-      "file": "lib/screens/profile_screen.dart"
+      "value": "onPressed _fetchRequestDetails",
+      "line": 323,
+      "file": "lib/screens/request_details_screen.dart"
+    },
+    {
+      "kind": "handler",
+      "value": "onPressed _fetchAttachment",
+      "line": 981,
+      "file": "lib/screens/request_details_screen.dart"
+    },
+    {
+      "kind": "handler",
+      "value": "onTap _showAttachmentDialog",
+      "line": 1005,
+      "file": "lib/screens/request_details_screen.dart"
+    },
+    {
+      "kind": "file",
+      "value": "lib/screens/splash_screen.dart",
+      "file": "lib/screens/splash_screen.dart",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "lib/widgets/university_mascot_widget.dart",
+      "file": "lib/widgets/university_mascot_widget.dart",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onTap _handleTap",
+      "line": 161,
+      "file": "lib/widgets/university_mascot_widget.dart"
+    },
+    {
+      "kind": "handler",
+      "value": "onPressed onPressed",
+      "line": 1074,
+      "file": "lib/widgets/university_mascot_widget.dart"
     }
   ]
 }

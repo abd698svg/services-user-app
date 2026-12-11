@@ -1,15 +1,20 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math';
+
 import 'package:flutter/material.dart';
+
+import '../core/app_theme.dart';
 import '../core/api.dart';
 import '../core/helpers.dart';
+import '../core/widgets/primary_gradient_button.dart';
 
 class ConfirmSubmissionScreen extends StatefulWidget {
   const ConfirmSubmissionScreen({Key? key}) : super(key: key);
 
   @override
-  State<ConfirmSubmissionScreen> createState() => _ConfirmSubmissionScreenState();
+  State<ConfirmSubmissionScreen> createState() =>
+      _ConfirmSubmissionScreenState();
 }
 
 class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
@@ -27,14 +32,14 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
     final bytes = List<int>.generate(16, (i) => random.nextInt(256));
     bytes[6] = (bytes[6] & 0x0f) | 0x40; // version 4
     bytes[8] = (bytes[8] & 0x3f) | 0x80; // variant 10xx
-    
+
     String hex(int b) => b.toRadixString(16).padLeft(2, '0');
     return '${hex(bytes[0])}${hex(bytes[1])}${hex(bytes[2])}${hex(bytes[3])}-'
-           '${hex(bytes[4])}${hex(bytes[5])}-'
-           '${hex(bytes[6])}${hex(bytes[7])}-'
-           '${hex(bytes[8])}${hex(bytes[9])}-'
-           '${hex(bytes[10])}${hex(bytes[11])}${hex(bytes[12])}${hex(bytes[13])}'
-           '${hex(bytes[14])}${hex(bytes[15])}';
+        '${hex(bytes[4])}${hex(bytes[5])}-'
+        '${hex(bytes[6])}${hex(bytes[7])}-'
+        '${hex(bytes[8])}${hex(bytes[9])}-'
+        '${hex(bytes[10])}${hex(bytes[11])}${hex(bytes[12])}${hex(bytes[13])}'
+        '${hex(bytes[14])}${hex(bytes[15])}';
   }
 
   @override
@@ -51,7 +56,8 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
         _payload = Map<String, dynamic>.from(args);
       } else {
         _payload = null;
-        _errorMessage = 'لا توجد بيانات طلب لإرسالها. يرجى إنشاء الطلب من جديد.';
+        _errorMessage =
+            'لا توجد بيانات طلب لإرسالها. يرجى إنشاء الطلب من جديد.';
       }
       _argsLoaded = true;
     }
@@ -129,7 +135,10 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
       } else {
         setState(() {
           _isSubmitting = false;
-          _errorMessage = messageForCode(code, fallback: body['message']?.toString());
+          _errorMessage = messageForCode(
+            code,
+            fallback: body['message']?.toString(),
+          );
         });
       }
     } on SessionExpired {
@@ -169,15 +178,11 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
           child: Container(
             padding: const EdgeInsets.all(24.0),
             decoration: const BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-              boxShadow: [
-                BoxShadow(
-                  color: Color(0x1AC2410C), // elevation level 2
-                  blurRadius: 24,
-                  offset: Offset(0, -8),
-                ),
-              ],
+              color: AppColors.surface,
+              borderRadius: BorderRadius.vertical(
+                top: Radius.circular(AppRadius.sheet),
+              ),
+              boxShadow: [AppDecorations.softShadow],
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -189,8 +194,8 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
                     width: 36,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFFED7AA), // orange-200
-                      borderRadius: BorderRadius.circular(2),
+                      color: AppColors.priorityHigh, // orange-200
+                      borderRadius: BorderRadius.circular(AppRadius.xs),
                     ),
                   ),
                 ),
@@ -201,15 +206,15 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
                     fontFamily: 'IBM Plex Sans Arabic',
                     fontSize: 20,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFF1C1917),
+                    color: AppColors.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 16),
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFFF7ED), // orange-50
-                    borderRadius: BorderRadius.circular(14),
+                    color: AppColors.primarySoft, // orange-50
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -220,20 +225,24 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
                           fontFamily: 'IBM Plex Sans Arabic',
                           fontSize: 16,
                           fontWeight: FontWeight.w600,
-                          color: Color(0xFF1C1917),
+                          color: AppColors.textPrimary,
                         ),
                       ),
                       const SizedBox(height: 8),
                       Row(
                         children: [
-                          const Icon(Icons.business_outlined, size: 16, color: Color(0xFFC2410C)),
+                          const Icon(
+                            Icons.business_outlined,
+                            size: 16,
+                            color: AppColors.statusNew,
+                          ),
                           const SizedBox(width: 4),
                           Text(
                             'القسم المستهدف: ${_payload?['department_name']?.toString() ?? ''}',
                             style: const TextStyle(
                               fontFamily: 'IBM Plex Sans Arabic',
                               fontSize: 14,
-                              color: Color(0xFFC2410C),
+                              color: AppColors.statusNew,
                             ),
                           ),
                         ],
@@ -248,7 +257,7 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
                     fontFamily: 'IBM Plex Sans Arabic',
                     fontSize: 14,
                     height: 1.5,
-                    color: Color(0xFF57534E),
+                    color: AppColors.textSecondary,
                   ),
                 ),
                 const SizedBox(height: 24),
@@ -258,14 +267,17 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
                       child: Container(
                         height: 52,
                         decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: const Color(0xFFEA580C), width: 1.5),
+                          color: AppColors.surface,
+                          borderRadius: BorderRadius.circular(AppRadius.sm),
+                          border: Border.all(
+                            color: AppColors.primaryDark,
+                            width: 1,
+                          ),
                         ),
                         child: Material(
                           color: Colors.transparent,
                           child: InkWell(
-                            borderRadius: BorderRadius.circular(14),
+                            borderRadius: BorderRadius.circular(AppRadius.sm),
                             onTap: () => Navigator.of(sheetContext).pop(),
                             child: const Center(
                               child: Text(
@@ -274,7 +286,7 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
                                   fontFamily: 'IBM Plex Sans Arabic',
                                   fontSize: 16,
                                   fontWeight: FontWeight.w700,
-                                  color: Color(0xFFC2410C),
+                                  color: AppColors.statusNew,
                                 ),
                               ),
                             ),
@@ -285,37 +297,14 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
                     const SizedBox(width: 16),
                     Expanded(
                       flex: 2,
-                      child: Container(
+                      child: PrimaryGradientButton(
+                        label: 'إرسال الطلب',
+                        icon: Icons.send,
                         height: 52,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(14),
-                          gradient: const LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [Color(0xFFF26B0F), Color(0xFFD9480F)],
-                          ),
-                        ),
-                        child: Material(
-                          color: Colors.transparent,
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(14),
-                            onTap: () {
-                              Navigator.of(sheetContext).pop();
-                              _submitRequest();
-                            },
-                            child: const Center(
-                              child: Text(
-                                'إرسال الطلب',
-                                style: TextStyle(
-                                  fontFamily: 'IBM Plex Sans Arabic',
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w700,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
+                        onPressed: () {
+                          Navigator.of(sheetContext).pop();
+                          _submitRequest();
+                        },
                       ),
                     ),
                   ],
@@ -334,15 +323,18 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: const Color(0xFFFFFBF7),
+        backgroundColor: AppColors.background,
         appBar: _isSuccess
             ? null
             : AppBar(
-                backgroundColor: Colors.white,
+                backgroundColor: AppColors.surface,
                 elevation: 0,
                 scrolledUnderElevation: 0,
                 leading: IconButton(
-                  icon: const Icon(Icons.arrow_back, color: Color(0xFF1C1917)),
+                  icon: const Icon(
+                    Icons.arrow_back,
+                    color: AppColors.textPrimary,
+                  ),
                   onPressed: () => Navigator.pop(context),
                 ),
                 title: const Text(
@@ -351,13 +343,17 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
                     fontFamily: 'IBM Plex Sans Arabic',
                     fontSize: 22,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFF1C1917),
+                    color: AppColors.textPrimary,
                   ),
                 ),
                 centerTitle: true,
                 bottom: const PreferredSize(
                   preferredSize: Size.fromHeight(1),
-                  child: Divider(color: Color(0xFFF1E7DD), height: 1, thickness: 1),
+                  child: Divider(
+                    color: AppColors.border,
+                    height: 1,
+                    thickness: 1,
+                  ),
                 ),
               ),
         body: _isSuccess ? _buildSuccessState() : _buildReviewState(),
@@ -376,13 +372,17 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFFFEF2F2),
-                border: Border.all(color: const Color(0xFFFCA5A5)),
-                borderRadius: BorderRadius.circular(14),
+                color: AppColors.errorBackground,
+                border: Border.all(color: AppColors.errorBorder),
+                borderRadius: BorderRadius.circular(AppRadius.sm),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.error_outline, color: Color(0xFFDC2626), size: 20),
+                  const Icon(
+                    Icons.error_outline,
+                    color: AppColors.error,
+                    size: 20,
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -390,7 +390,7 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
                       style: const TextStyle(
                         fontFamily: 'IBM Plex Sans Arabic',
                         fontSize: 14,
-                        color: Color(0xFF991B1B),
+                        color: AppColors.errorText,
                       ),
                     ),
                   ),
@@ -405,7 +405,7 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
               fontFamily: 'IBM Plex Sans Arabic',
               fontSize: 20,
               fontWeight: FontWeight.w600,
-              color: Color(0xFF1C1917),
+              color: AppColors.textPrimary,
             ),
           ),
           const SizedBox(height: 8),
@@ -414,7 +414,7 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
             style: TextStyle(
               fontFamily: 'IBM Plex Sans Arabic',
               fontSize: 14,
-              color: Color(0xFF57534E),
+              color: AppColors.textSecondary,
             ),
           ),
           const SizedBox(height: 24),
@@ -422,16 +422,10 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
             width: double.infinity,
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: const Color(0xFFF1E7DD)),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x0F7C2D12),
-                  blurRadius: 8,
-                  offset: Offset(0, 2),
-                ),
-              ],
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+              border: Border.all(color: AppColors.border),
+              boxShadow: const [AppDecorations.softShadow],
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -441,7 +435,7 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
                   style: TextStyle(
                     fontFamily: 'IBM Plex Sans Arabic',
                     fontSize: 12,
-                    color: Color(0xFF78716C),
+                    color: AppColors.textSecondary,
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -451,11 +445,11 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
                     fontFamily: 'IBM Plex Sans Arabic',
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFF1C1917),
+                    color: AppColors.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 16),
-                const Divider(color: Color(0xFFF1E7DD), height: 1),
+                const Divider(color: AppColors.border, height: 1),
                 const SizedBox(height: 16),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -465,15 +459,18 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
                       style: TextStyle(
                         fontFamily: 'IBM Plex Sans Arabic',
                         fontSize: 14,
-                        color: Color(0xFF78716C),
+                        color: AppColors.textSecondary,
                       ),
                     ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFFFF7ED),
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(color: const Color(0xFFFED7AA)),
+                        color: AppColors.primarySoft,
+                        borderRadius: BorderRadius.circular(AppRadius.pill),
+                        border: Border.all(color: AppColors.priorityHigh),
                       ),
                       child: Text(
                         _payload?['department_name']?.toString() ?? '',
@@ -481,7 +478,7 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
                           fontFamily: 'IBM Plex Sans Arabic',
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: Color(0xFFC2410C),
+                          color: AppColors.statusNew,
                         ),
                       ),
                     ),
@@ -499,55 +496,20 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
     return Container(
       padding: const EdgeInsets.all(20.0),
       decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: Color(0xFFF1E7DD), width: 1)),
-        boxShadow: [
-          BoxShadow(
-            color: Color(0x1AC2410C),
-            blurRadius: 24,
-            offset: Offset(0, -8),
-          ),
-        ],
+        color: AppColors.surface,
+        border: Border(top: BorderSide(color: AppColors.border, width: 1)),
+        boxShadow: [AppDecorations.softShadow],
       ),
       child: SafeArea(
         top: false,
-        child: Container(
+        child: PrimaryGradientButton(
+          label: 'متابعة الإرسال',
+          icon: Icons.send,
           height: 52,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Color(0xFFF26B0F), Color(0xFFD9480F)],
-            ),
-          ),
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(14),
-              onTap: (_isSubmitting || _payload == null) ? null : _showConfirmationSheet,
-              child: Center(
-                child: _isSubmitting
-                    ? const SizedBox(
-                        width: 24,
-                        height: 24,
-                        child: CircularProgressIndicator(
-                          color: Colors.white,
-                          strokeWidth: 2.5,
-                        ),
-                      )
-                    : const Text(
-                        'متابعة الإرسال',
-                        style: TextStyle(
-                          fontFamily: 'IBM Plex Sans Arabic',
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
-                        ),
-                      ),
-              ),
-            ),
-          ),
+          onPressed: (_isSubmitting || _payload == null)
+              ? null
+              : _showConfirmationSheet,
+          isLoading: _isSubmitting,
         ),
       ),
     );
@@ -565,12 +527,12 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
               width: 72,
               height: 72,
               decoration: const BoxDecoration(
-                color: Color(0xFF16A34A), // success solid
+                color: AppColors.success, // success solid
                 shape: BoxShape.circle,
               ),
               child: const Icon(
                 Icons.check,
-                color: Colors.white,
+                color: AppColors.surface,
                 size: 36,
               ),
             ),
@@ -583,7 +545,7 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
                 fontSize: 28,
                 height: 38 / 28,
                 fontWeight: FontWeight.w700,
-                color: Color(0xFF1C1917),
+                color: AppColors.textPrimary,
               ),
             ),
             const SizedBox(height: 8),
@@ -594,27 +556,33 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
                 fontFamily: 'IBM Plex Sans Arabic',
                 fontSize: 16,
                 height: 1.5,
-                color: Color(0xFF57534E),
+                color: AppColors.textSecondary,
               ),
             ),
             const SizedBox(height: 40),
-            
+
             // Actions
             Container(
               width: double.infinity,
               height: 52,
               decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFFEA580C), width: 1.5),
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(AppRadius.sm),
+                border: Border.all(color: AppColors.primaryDark, width: 1),
               ),
               child: Material(
                 color: Colors.transparent,
                 child: InkWell(
-                  borderRadius: BorderRadius.circular(14),
-                  onTap: _requestId.isEmpty ? null : () {
-                    Navigator.pushReplacementNamed(context, '/request_details', arguments: _requestId);
-                  },
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                  onTap: _requestId.isEmpty
+                      ? null
+                      : () {
+                          Navigator.pushReplacementNamed(
+                            context,
+                            '/request_details',
+                            arguments: _requestId,
+                          );
+                        },
                   child: const Center(
                     child: Text(
                       'عرض الطلب',
@@ -622,7 +590,7 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
                         fontFamily: 'IBM Plex Sans Arabic',
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
-                        color: Color(0xFFC2410C),
+                        color: AppColors.statusNew,
                       ),
                     ),
                   ),
@@ -630,37 +598,17 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
               ),
             ),
             const SizedBox(height: 12),
-            Container(
-              width: double.infinity,
+            PrimaryGradientButton(
+              label: 'العودة للرئيسية',
+              icon: Icons.home,
               height: 52,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(14),
-                gradient: const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [Color(0xFFF26B0F), Color(0xFFD9480F)],
-                ),
-              ),
-              child: Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(14),
-                  onTap: () {
-                    Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false);
-                  },
-                  child: const Center(
-                    child: Text(
-                      'العودة للرئيسية',
-                      style: TextStyle(
-                        fontFamily: 'IBM Plex Sans Arabic',
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
+              onPressed: () {
+                Navigator.pushNamedAndRemoveUntil(
+                  context,
+                  '/home',
+                  (route) => false,
+                );
+              },
             ),
           ],
         ),

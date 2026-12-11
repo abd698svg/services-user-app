@@ -12,7 +12,7 @@ class AppConvexNavBar extends StatelessWidget {
 
   const AppConvexNavBar({super.key, this.activeTabIndex = 0});
 
-  static const double _barHeight = 64;
+  static const double _barHeight = 76;
 
   void _goTo(BuildContext context, int index, String route) {
     if (activeTabIndex != index) {
@@ -31,15 +31,8 @@ class AppConvexNavBar extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 8),
         decoration: BoxDecoration(
           color: AppColors.surface,
-          borderRadius: BorderRadius.circular(AppRadius.pill),
-          border: const Border.fromBorderSide(AppBorders.outline),
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.ink.withValues(alpha: 0.08),
-              blurRadius: 20,
-              offset: const Offset(0, 6),
-            ),
-          ],
+          borderRadius: BorderRadius.circular(AppRadius.navBar),
+          boxShadow: const [AppDecorations.softShadow],
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -102,7 +95,7 @@ class _NavTab extends StatelessWidget {
     required this.onTap,
   });
 
-  static const _duration = Duration(milliseconds: 250);
+  static const _duration = Duration(milliseconds: 200);
 
   @override
   Widget build(BuildContext context) {
@@ -120,7 +113,7 @@ class _NavTab extends StatelessWidget {
           highlightColor: AppColors.primarySoft.withValues(alpha: 0.5),
           child: AnimatedContainer(
             duration: _duration,
-            curve: Curves.easeOutCubic,
+            curve: Curves.easeOut,
             height: 44,
             padding: EdgeInsets.symmetric(horizontal: isActive ? 14 : 12),
             decoration: BoxDecoration(
@@ -133,24 +126,22 @@ class _NavTab extends StatelessWidget {
                 Icon(
                   isActive ? activeIcon : icon,
                   size: 24,
-                  color: isActive ? AppColors.ink : AppColors.taupe,
+                  color: isActive ? AppColors.primary : AppColors.textSecondary,
                 ),
                 AnimatedSize(
                   duration: _duration,
-                  curve: Curves.easeOutCubic,
+                  curve: Curves.easeOut,
                   child: isActive
                       ? Padding(
                           padding: const EdgeInsetsDirectional.only(start: 8),
                           child: Text(
                             label,
                             maxLines: 1,
-                            style: Theme.of(context)
-                                .textTheme
-                                .labelMedium
+                            style: Theme.of(context).textTheme.labelMedium
                                 ?.copyWith(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.ink,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.primary,
                                 ),
                           ),
                         )
@@ -179,20 +170,24 @@ class _AddAction extends StatelessWidget {
       excludeSemantics: true,
       child: Tooltip(
         message: 'إضافة طلب',
-        child: Material(
-          color: AppColors.primary,
-          shape: const CircleBorder(side: AppBorders.outline),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            splashColor: AppColors.primaryDark.withValues(alpha: 0.3),
-            child: const SizedBox(
-              width: 46,
-              height: 46,
-              child: Icon(
-                Icons.add_rounded,
-                size: 28,
-                color: AppColors.onPrimary,
+        child: Container(
+          width: 64,
+          height: 64,
+          decoration: const BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: AppColors.primaryGradient,
+            boxShadow: [AppDecorations.primaryShadow],
+          ),
+          child: Material(
+            color: Colors.transparent,
+            shape: const CircleBorder(),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              customBorder: const CircleBorder(),
+              splashColor: AppColors.primaryDark.withValues(alpha: 0.3),
+              child: const Center(
+                child: Icon(Icons.add, size: 30, color: AppColors.surface),
               ),
             ),
           ),

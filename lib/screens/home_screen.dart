@@ -8,6 +8,8 @@ import '../core/app_theme.dart';
 import '../core/convex_bottom_nav_bar.dart';
 import '../core/helpers.dart';
 import '../core/app_header.dart';
+import '../core/widgets/error_state_card.dart';
+import '../core/widgets/primary_gradient_button.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -178,68 +180,23 @@ class _HomeScreenState extends State<HomeScreen> {
               children: [
                 // Greeting Section
                 Padding(
-                  padding: const EdgeInsets.all(20.0),
+                  padding: const EdgeInsets.fromLTRB(20.0, 16.0, 20.0, 20.0),
                   child: Container(
                     width: double.infinity,
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [
-                          AppColors.primarySoft,
-                          AppColors.priorityMedium,
-                          AppColors.priorityHigh,
-                        ],
-                      ),
-                      borderRadius: BorderRadius.circular(AppRadius.card),
+                      color: AppColors.primarySoft,
+                      border: const Border.fromBorderSide(AppBorders.outline),
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                      boxShadow: const [AppDecorations.softShadow],
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            CircleAvatar(
-                              radius: 20,
-                              backgroundColor: AppColors.primary,
-                              child: _studentName.isNotEmpty
-                                  ? Text(
-                                      _studentName.substring(0, 1),
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .bodyLarge
-                                          ?.copyWith(
-                                            color: AppColors.surface,
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                    )
-                                  : const Icon(
-                                      Icons.person,
-                                      color: AppColors.surface,
-                                      size: 20,
-                                    ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Text(
-                                _studentName.isNotEmpty
-                                    ? 'مرحباً، $_studentName'
-                                    : 'مرحباً',
-                                style: Theme.of(context).textTheme.titleMedium,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        const Text(
-                          'قدم مشكلتك أو استفسارك واحصل على مساعدة أولية وتابع الطلب من مكان واحد.',
-                          style: TextStyle(
-                            fontSize: 14,
-                            height: 1.5,
-                            color: AppColors.inkMuted,
-                          ),
-                        ),
-                      ],
+                    child: const Text(
+                      'قدم مشكلتك أو استفسارك واحصل على مساعدة أولية وتابع الطلب من مكان واحد.',
+                      style: TextStyle(
+                        fontSize: 14,
+                        height: 1.5,
+                        color: AppColors.inkMuted,
+                      ),
                     ),
                   ),
                 ),
@@ -247,7 +204,14 @@ class _HomeScreenState extends State<HomeScreen> {
                 // Our Services Section
                 const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 20.0),
-                  child: Text('خدماتنا'),
+                  child: Text(
+                    'خدماتنا',
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
                 ),
                 const SizedBox(height: 12),
                 Padding(
@@ -255,30 +219,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: _isLoadingDepartments
                       ? const Center(child: CircularProgressIndicator())
                       : _departmentsError != null
-                      ? Center(
-                          child: Column(
-                            children: [
-                              Text(
-                                _departmentsError!,
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  fontFamily: 'IBM Plex Sans Arabic',
-                                  color: Color(0xFF57534E),
-                                ),
-                              ),
-                              TextButton(
-                                onPressed: _loadDepartments,
-                                child: const Text(
-                                  'إعادة المحاولة',
-                                  style: TextStyle(
-                                    fontFamily: 'IBM Plex Sans Arabic',
-                                    color: Color(0xFFC2410C),
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
+                      ? ErrorStateCard(
+                          message: _departmentsError!,
+                          onRetry: _loadDepartments,
                         )
                       : Column(
                           children: _departments.map((dept) {
@@ -298,6 +241,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 border: const Border.fromBorderSide(
                                   AppBorders.outline,
                                 ),
+                                boxShadow: const [AppDecorations.softShadow],
                               ),
                               child: Row(
                                 children: [
@@ -452,12 +396,8 @@ class _HowItWorksSectionState extends State<_HowItWorksSection>
     IconData icon,
   ) {
     final isFirst = number == 1;
-    final circleColor = isFirst
-        ? AppColors.primary
-        : AppColors.primarySoft;
-    final foregroundColor = isFirst
-        ? AppColors.ink
-        : AppColors.statusNew;
+    final circleColor = isFirst ? AppColors.primary : AppColors.primarySoft;
+    final foregroundColor = isFirst ? AppColors.surface : AppColors.primary;
 
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 72),
@@ -466,41 +406,63 @@ class _HowItWorksSectionState extends State<_HowItWorksSection>
         textDirection: TextDirection.rtl,
         children: [
           Container(
-            width: 40,
-            height: 40,
+            width: 52,
+            height: 52,
             decoration: BoxDecoration(
               color: circleColor,
               shape: BoxShape.circle,
-              border: const Border.fromBorderSide(AppBorders.outline),
+              border: isFirst
+                  ? null
+                  : Border.all(
+                      color: AppColors.primary.withValues(alpha: 0.6),
+                      width: 1,
+                    ),
+              boxShadow: isFirst ? const [AppDecorations.primaryShadow] : null,
             ),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(icon, size: 16, color: foregroundColor),
+                Icon(icon, size: 18, color: foregroundColor),
+                const SizedBox(height: 1),
                 Text(
                   '$number',
-                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        color: foregroundColor,
-                        height: 1,
-                      ),
+                  style: TextStyle(
+                    fontFamily: AppTheme.fontFamily,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: foregroundColor,
+                    height: 1,
+                  ),
                 ),
               ],
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   title,
-                  style: Theme.of(context).textTheme.titleMedium,
+                  style: const TextStyle(
+                    fontFamily: AppTheme.fontFamily,
+                    fontSize: 18,
+                    height: 1.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   subtitle,
-                  style: Theme.of(context).textTheme.bodyMedium,
+                  style: const TextStyle(
+                    fontFamily: AppTheme.fontFamily,
+                    fontSize: 15,
+                    height: 1.5,
+                    fontWeight: FontWeight.w400,
+                    color: AppColors.textSecondary,
+                  ),
                 ),
               ],
             ),
@@ -516,22 +478,28 @@ class _HowItWorksSectionState extends State<_HowItWorksSection>
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        border: const Border.fromBorderSide(AppBorders.outline),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: AppColors.border, width: 1),
+        boxShadow: const [AppDecorations.softShadow],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Stack(
             children: [
-              Positioned(
-                top: 36,
-                bottom: 36,
-                right: 19,
-                child: Container(
-                  width: 2,
-                  color: AppColors.primary.withValues(alpha: 0.45),
-                ),
+              const Positioned(
+                top: 52,
+                height: 36,
+                right: 45,
+                width: 2,
+                child: CustomPaint(painter: _DashedLinePainter()),
+              ),
+              const Positioned(
+                top: 140,
+                height: 36,
+                right: 45,
+                width: 2,
+                child: ColoredBox(color: AppColors.primaryLight),
               ),
               Column(
                 children: [
@@ -569,13 +537,42 @@ class _HowItWorksSectionState extends State<_HowItWorksSection>
             ],
           ),
           const SizedBox(height: 20),
-          FilledButton.icon(
+          PrimaryGradientButton(
+            label: 'ابدأ طلباً جديداً',
+            icon: Icons.add,
             onPressed: () => Navigator.pushNamed(context, '/new_request'),
-            icon: const Icon(Icons.add_rounded),
-            label: const Text('ابدأ طلباً جديداً'),
           ),
         ],
       ),
     );
   }
+}
+
+class _DashedLinePainter extends CustomPainter {
+  const _DashedLinePainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = AppColors.primaryMid
+      ..strokeWidth = 2
+      ..strokeCap = StrokeCap.square;
+
+    const dashHeight = 4.0;
+    const dashGap = 4.0;
+    var startY = 0.0;
+
+    while (startY < size.height) {
+      final endY = (startY + dashHeight).clamp(0.0, size.height);
+      canvas.drawLine(
+        Offset(size.width / 2, startY),
+        Offset(size.width / 2, endY),
+        paint,
+      );
+      startY += dashHeight + dashGap;
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DashedLinePainter oldDelegate) => false;
 }

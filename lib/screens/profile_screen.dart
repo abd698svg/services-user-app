@@ -8,6 +8,7 @@ import '../core/app_theme.dart';
 import '../core/convex_bottom_nav_bar.dart';
 import '../core/helpers.dart';
 import '../core/app_header.dart';
+import '../core/widgets/error_state_card.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -124,9 +125,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
           textDirection: TextDirection.rtl,
           child: Dialog(
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(24),
+              borderRadius: BorderRadius.circular(AppRadius.xl),
             ),
-            backgroundColor: Colors.white,
+            backgroundColor: AppColors.surface,
             child: Padding(
               padding: const EdgeInsets.all(24.0),
               child: Column(
@@ -139,7 +140,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       fontFamily: 'IBM Plex Sans Arabic',
                       fontSize: 18,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF1C1917),
+                      color: AppColors.textPrimary,
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -149,7 +150,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       fontFamily: 'IBM Plex Sans Arabic',
                       fontSize: 14,
                       height: 1.5,
-                      color: Color(0xFF57534E),
+                      color: AppColors.textSecondary,
                     ),
                   ),
                   const SizedBox(height: 24),
@@ -159,17 +160,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         child: Container(
                           height: 48,
                           decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(14),
+                            color: AppColors.surface,
+                            borderRadius: BorderRadius.circular(AppRadius.sm),
                             border: Border.all(
-                              color: const Color(0xFFE7DDD2),
-                              width: 1.5,
+                              color: AppColors.border,
+                              width: 1,
                             ),
                           ),
                           child: Material(
                             color: Colors.transparent,
                             child: InkWell(
-                              borderRadius: BorderRadius.circular(14),
+                              borderRadius: BorderRadius.circular(AppRadius.sm),
                               onTap: () => Navigator.pop(context),
                               child: const Center(
                                 child: Text(
@@ -178,7 +179,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                     fontFamily: 'IBM Plex Sans Arabic',
                                     fontSize: 14,
                                     fontWeight: FontWeight.w700,
-                                    color: Color(0xFF57534E),
+                                    color: AppColors.textSecondary,
                                   ),
                                 ),
                               ),
@@ -191,13 +192,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         child: Container(
                           height: 48,
                           decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(14),
-                            color: const Color(0xFFDC2626), // Error red
+                            borderRadius: BorderRadius.circular(AppRadius.sm),
+                            color: AppColors.error, // Error red
                           ),
                           child: Material(
                             color: Colors.transparent,
                             child: InkWell(
-                              borderRadius: BorderRadius.circular(14),
+                              borderRadius: BorderRadius.circular(AppRadius.sm),
                               onTap: () {
                                 Navigator.pop(context);
                                 _handleLogout();
@@ -209,7 +210,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                     fontFamily: 'IBM Plex Sans Arabic',
                                     fontSize: 14,
                                     fontWeight: FontWeight.w700,
-                                    color: Colors.white,
+                                    color: AppColors.surface,
                                   ),
                                 ),
                               ),
@@ -246,41 +247,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     if (_errorMessage != null) ...[
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        margin: const EdgeInsets.only(bottom: 20),
-                        decoration: BoxDecoration(
-                          color: AppColors.error.withValues(alpha: 0.08),
-                          border: const Border.fromBorderSide(
-                            AppBorders.outline,
-                          ),
-                          borderRadius: BorderRadius.circular(AppRadius.input),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(
-                              Icons.error_outline,
-                              color: AppColors.error,
-                              size: 20,
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                _errorMessage!,
-                                style: Theme.of(context).textTheme.bodyMedium
-                                    ?.copyWith(color: AppColors.error),
-                              ),
-                            ),
-                            TextButton(
-                              onPressed: _fetchUserData,
-                              child: const Text(
-                                'إعادة المحاولة',
-                                style: TextStyle(color: Color(0xFFC2410C)),
-                              ),
-                            ),
-                          ],
-                        ),
+                      ErrorStateCard(
+                        message: _errorMessage!,
+                        onRetry: _fetchUserData,
                       ),
+                      const SizedBox(height: 20),
                     ],
 
                     // Profile Avatar
@@ -316,6 +287,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         color: AppColors.surface,
                         borderRadius: BorderRadius.circular(AppRadius.card),
                         border: const Border.fromBorderSide(AppBorders.outline),
+                        boxShadow: const [AppDecorations.softShadow],
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -329,7 +301,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ),
                           const SizedBox(height: 16),
                           _buildInfoRow('الرقم الجامعي', _studentId),
-                          const Divider(height: 24, color: Color(0xFFF1E7DD)),
+                          const Divider(height: 24, color: AppColors.border),
                           _buildInfoRow('البريد الإلكتروني', _userEmail),
                         ],
                       ),
@@ -340,9 +312,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     Container(
                       width: double.infinity,
                       decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: const Color(0xFFF1E7DD)),
+                        color: AppColors.surface,
+                        borderRadius: BorderRadius.circular(AppRadius.lg),
+                        border: const Border.fromBorderSide(AppBorders.outline),
+                        boxShadow: const [AppDecorations.softShadow],
                       ),
                       child: Material(
                         type: MaterialType.transparency,
@@ -370,7 +343,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 _fetchUserData(); // Refresh profile data upon return
                               },
                             ),
-                            const Divider(height: 1, color: Color(0xFFF1E7DD)),
+                            const Divider(height: 1, color: AppColors.border),
                             ListTile(
                               leading: const Icon(Icons.lock_outline),
                               title: Text(
@@ -390,7 +363,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 );
                               },
                             ),
-                            const Divider(height: 1, color: Color(0xFFF1E7DD)),
+                            const Divider(height: 1, color: AppColors.border),
                             ListTile(
                               leading: const Icon(
                                 Icons.logout,

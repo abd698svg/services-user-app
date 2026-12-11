@@ -31,9 +31,11 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
 
     return Directionality(
       textDirection: TextDirection.rtl,
-      child: Material(
-        color: AppColors.background,
-        elevation: 0,
+      child: Container(
+        decoration: const BoxDecoration(
+          color: AppColors.surface,
+          boxShadow: [AppDecorations.softShadow],
+        ),
         child: SafeArea(
           bottom: false,
           child: Padding(
@@ -52,16 +54,25 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         textAlign: TextAlign.start,
-                        style: textTheme.headlineMedium,
+                        style: textTheme.headlineMedium?.copyWith(
+                          fontSize: 26,
+                          height: 1.3,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
                       ),
                       if (subtitle != null) ...[
-                        const SizedBox(height: 2),
+                        const SizedBox(height: 4),
                         Text(
                           subtitle!,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           textAlign: TextAlign.start,
-                          style: textTheme.bodyMedium,
+                          style: textTheme.bodyMedium?.copyWith(
+                            fontSize: 16,
+                            height: 1.25,
+                            color: AppColors.textSecondary,
+                          ),
                         ),
                       ],
                     ],
@@ -136,35 +147,19 @@ class AppHeaderAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final initial = name?.trim();
-
-    if (initial == null || initial.isEmpty) {
-      return Container(
-        width: 44,
-        height: 44,
-        decoration: const BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [AppColors.statusInProgress, AppColors.primaryDark],
-          ),
-        ),
-        child: const Icon(
-          Icons.assignment_turned_in_rounded,
-          size: 22,
-          color: AppColors.surface,
-        ),
-      );
-    }
-
-    return CircleAvatar(
-      radius: 22,
-      backgroundColor: AppColors.primary,
-      child: Text(
-        initial.substring(0, 1),
-        style: Theme.of(context).textTheme.titleMedium
-            ?.copyWith(color: AppColors.surface, fontWeight: FontWeight.w700),
+    return Container(
+      width: 56,
+      height: 56,
+      decoration: const BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: AppDecorations.primaryGradient,
+        boxShadow: [AppDecorations.primaryShadow],
+      ),
+      alignment: Alignment.center,
+      child: const Icon(
+        Icons.school_rounded,
+        size: 28,
+        color: AppColors.surface,
       ),
     );
   }

@@ -8,6 +8,8 @@ import 'package:image_picker/image_picker.dart';
 import '../core/api.dart';
 import '../core/helpers.dart';
 import '../core/app_theme.dart';
+import '../core/widgets/error_state_card.dart';
+import '../core/widgets/primary_gradient_button.dart';
 
 /// Whether the AI has produced (or can produce) a department suggestion.
 ///
@@ -541,7 +543,7 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
                         color: AppColors.primary,
                       ),
                       filled: true,
-                      fillColor: Colors.white,
+                      fillColor: AppColors.surface,
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 16,
                         vertical: 18,
@@ -549,29 +551,29 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(AppRadius.input),
                         borderSide: BorderSide(
-                          color: AppColors.taupe.withValues(alpha: 0.35),
-                          width: 1.5,
+                          color: AppColors.border,
+                          width: 1,
                         ),
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(AppRadius.input),
                         borderSide: BorderSide(
-                          color: AppColors.taupe.withValues(alpha: 0.35),
-                          width: 1.5,
+                          color: AppColors.border,
+                          width: 1,
                         ),
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(AppRadius.input),
                         borderSide: BorderSide(
                           color: AppColors.primary,
-                          width: 2,
+                          width: 1,
                         ),
                       ),
                       errorBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(AppRadius.input),
                         borderSide: BorderSide(
                           color: AppColors.error,
-                          width: 2,
+                          width: 1,
                         ),
                       ),
                     ),
@@ -605,7 +607,7 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
                         color: AppColors.primary,
                       ),
                       filled: true,
-                      fillColor: Colors.white,
+                      fillColor: AppColors.surface,
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 16,
                         vertical: 16,
@@ -613,29 +615,29 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(AppRadius.input),
                         borderSide: BorderSide(
-                          color: AppColors.taupe.withValues(alpha: 0.35),
-                          width: 1.5,
+                          color: AppColors.border,
+                          width: 1,
                         ),
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(AppRadius.input),
                         borderSide: BorderSide(
-                          color: AppColors.taupe.withValues(alpha: 0.35),
-                          width: 1.5,
+                          color: AppColors.border,
+                          width: 1,
                         ),
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(AppRadius.input),
                         borderSide: BorderSide(
                           color: AppColors.primary,
-                          width: 2,
+                          width: 1,
                         ),
                       ),
                       errorBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(AppRadius.input),
                         borderSide: BorderSide(
                           color: AppColors.error,
-                          width: 2,
+                          width: 1,
                         ),
                       ),
                     ),
@@ -683,7 +685,7 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
                         color: AppColors.primary,
                       ),
                       filled: true,
-                      fillColor: Colors.white,
+                      fillColor: AppColors.surface,
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 16,
                         vertical: 18,
@@ -695,22 +697,22 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(AppRadius.input),
                         borderSide: BorderSide(
-                          color: AppColors.taupe.withValues(alpha: 0.35),
-                          width: 1.5,
+                          color: AppColors.border,
+                          width: 1,
                         ),
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(AppRadius.input),
                         borderSide: BorderSide(
-                          color: AppColors.taupe.withValues(alpha: 0.35),
-                          width: 1.5,
+                          color: AppColors.border,
+                          width: 1,
                         ),
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(AppRadius.input),
                         borderSide: BorderSide(
                           color: AppColors.primary,
-                          width: 2,
+                          width: 1,
                         ),
                       ),
                     ),
@@ -747,7 +749,7 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
                           borderRadius: BorderRadius.circular(AppRadius.input),
                           border: Border.all(
                             color: AppColors.priorityHigh,
-                            width: 1.5,
+                            width: 1,
                           ),
                         ),
                         child: Column(
@@ -775,11 +777,9 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: AppColors.surface,
                         borderRadius: BorderRadius.circular(AppRadius.input),
-                        border: Border.all(
-                          color: AppColors.taupe.withValues(alpha: 0.35),
-                        ),
+                        border: Border.all(color: AppColors.border),
                       ),
                       child: Row(
                         children: [
@@ -788,10 +788,10 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
                             height: 60,
                             decoration: BoxDecoration(
                               color: AppColors.taupe.withValues(alpha: 0.18),
-                              borderRadius: BorderRadius.circular(12),
+                              borderRadius: BorderRadius.circular(AppRadius.sm),
                             ),
                             child: ClipRRect(
-                              borderRadius: BorderRadius.circular(12),
+                              borderRadius: BorderRadius.circular(AppRadius.sm),
                               child: Image.file(
                                 File(_pickedImage!.path),
                                 fit: BoxFit.cover,
@@ -898,45 +898,13 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
                   ],
 
                   // Continue button — disabled until a department is picked
-                  Container(
-                    height: 52,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(AppRadius.input),
-                      color: _selectedDepartmentId == null
-                          ? AppColors.taupe.withValues(alpha: 0.18)
-                          : AppColors.statusInProgress,
-                    ),
-                    child: Material(
-                      color: Colors.transparent,
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(AppRadius.input),
-                        onTap: (_isLoading || _selectedDepartmentId == null)
-                            ? null
-                            : _handleContinue,
-                        child: Center(
-                          child: _isLoading
-                              ? const SizedBox(
-                                  width: 24,
-                                  height: 24,
-                                  child: CircularProgressIndicator(
-                                    color: Colors.white,
-                                    strokeWidth: 2.5,
-                                  ),
-                                )
-                              : Text(
-                                  'متابعة',
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    height: 22 / 16,
-                                    fontWeight: FontWeight.w700,
-                                    color: _selectedDepartmentId == null
-                                        ? AppColors.taupe
-                                        : Colors.white,
-                                  ),
-                                ),
-                        ),
-                      ),
-                    ),
+                  PrimaryGradientButton(
+                    label: 'متابعة',
+                    icon: Icons.arrow_forward,
+                    onPressed: (_isLoading || _selectedDepartmentId == null)
+                        ? null
+                        : _handleContinue,
+                    isLoading: _isLoading,
                   ),
                   const SizedBox(height: 24),
                 ],
@@ -957,9 +925,10 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
       return Container(
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.surface,
           borderRadius: BorderRadius.circular(AppRadius.input),
-          border: Border.all(color: AppColors.taupe.withValues(alpha: 0.35)),
+          border: const Border.fromBorderSide(AppBorders.outline),
+          boxShadow: const [AppDecorations.softShadow],
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -983,35 +952,9 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
     }
 
     if (_departmentError != null) {
-      return Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: AppColors.error.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(AppRadius.input),
-          border: Border.all(color: AppColors.error.withValues(alpha: 0.35)),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              _departmentError!,
-              style: const TextStyle(fontSize: 14, color: AppColors.error),
-            ),
-            const SizedBox(height: 8),
-            TextButton.icon(
-              onPressed: _loadDepartments,
-              icon: const Icon(
-                Icons.refresh,
-                color: AppColors.statusNew,
-                size: 18,
-              ),
-              label: const Text(
-                'إعادة المحاولة',
-                style: TextStyle(color: AppColors.statusNew),
-              ),
-            ),
-          ],
-        ),
+      return ErrorStateCard(
+        message: _departmentError!,
+        onRetry: _loadDepartments,
       );
     }
 
@@ -1069,14 +1012,10 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: isSelected ? AppColors.primarySoft : Colors.white,
+          color: isSelected ? AppColors.primarySoft : AppColors.surface,
           borderRadius: BorderRadius.circular(AppRadius.input),
-          border: Border.all(
-            color: isSelected
-                ? AppColors.primary
-                : AppColors.taupe.withValues(alpha: 0.35),
-            width: isSelected ? 2 : 1,
-          ),
+          border: const Border.fromBorderSide(AppBorders.outline),
+          boxShadow: const [AppDecorations.softShadow],
         ),
         child: Row(
           children: [
@@ -1106,8 +1045,8 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: isSelected ? AppColors.primary : AppColors.taupe,
-                  width: 2,
+                  color: isSelected ? AppColors.primary : AppColors.border,
+                  width: 1,
                 ),
               ),
               child: isSelected
