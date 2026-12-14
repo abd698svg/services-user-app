@@ -1,4 +1,4 @@
-// Payloads shaped exactly like the contract (v1.2). Change here, not in tests.
+// Payloads shaped exactly like the contract (v1.4). Change here, not in tests.
 
 Map<String, dynamic> errorJson(String code, String message, [Map<String, List<String>>? errors]) => {
       'code': code,
@@ -115,3 +115,119 @@ Map<String, dynamic> listPage(List<Map<String, dynamic>> items,
 Map<String, dynamic> createdRequest() => {
       'request': {'id': 555, 'title': 'x', 'status': 'new'}
     };
+
+
+// ---- Request flow (contract v1.4 §5, docs/request-flow.md §2) --------------
+
+const _title = 'Wi-Fi is down';
+const _description = 'No connection in the library since this morning.';
+
+/// What New request passes to AI analysis.
+Map<String, dynamic> requestDraft({
+  int? departmentId,
+  String? departmentName,
+  String? attachmentId,
+  String? location,
+}) =>
+    {
+      'title': _title,
+      'description': _description,
+      'location': location,
+      'department_id': departmentId,
+      'department_name': departmentName,
+      'attachment_id': attachmentId,
+    };
+
+/// What AI analysis passes to Confirm submission.
+Map<String, dynamic> confirmPayload({int? analysisId = 101, String? attachmentId}) => {
+      'title': _title,
+      'description': _description,
+      'location': null,
+      'department_id': 1,
+      'department_name': 'الدعم التقني',
+      'attachment_id': attachmentId,
+      'analysis_id': analysisId,
+    };
+
+/// POST /requests/analyze 200. Defaults = contract example `analyze-auto-answered`.
+Map<String, dynamic> analysisJson({
+  int id = 101,
+  String status = 'success',
+  String mode = 'auto',
+  bool safetyRisk = false,
+  bool needsManualDepartment = false,
+  Object? department = itDept,
+  Object? category = const {
+    'key': 'network',
+    'name': {'ar': 'الشبكة', 'en': 'Network'}
+  },
+  Object? type = 'issue',
+  Object? priority = 'medium',
+  Object? summary = 'The student cannot connect to campus Wi-Fi.',
+  String solutionStatus = 'answered',
+  List<String> steps = const ['Restart the device and reconnect to the campus network.'],
+  List<Map<String, Object>> sources = const [
+    {'article_id': 25, 'title': 'Connecting to campus Wi-Fi'}
+  ],
+}) {
+  final answered = solutionStatus == 'answered';
+  return {
+    'analysis': {
+      'id': id,
+      'status': status,
+      'mode': mode,
+      'safety_risk': safetyRisk,
+      'needs_manual_department': needsManualDepartment,
+      'suggestion': {
+        'department': department,
+        'category': category,
+        'type': type,
+        'priority': priority,
+        'summary': summary,
+      },
+      'solution': {
+        'status': solutionStatus,
+        'steps': answered ? steps : <String>[],
+        'sources': answered ? sources : <Map<String, Object>>[],
+      },
+    }
+  };
+}
+
+/// Contract example `analyze-auto-safety`.
+Map<String, dynamic> analysisSafety() => analysisJson(
+      id: 103,
+      safetyRisk: true,
+      department: maintenanceDept,
+      category: const {
+        'key': 'electricity',
+        'name': {'ar': 'الكهرباء', 'en': 'Electricity'}
+      },
+      priority: 'high',
+      summary: 'A possible electrical hazard was reported.',
+      solutionStatus: 'safety_blocked',
+    );
+
+/// Contract example `analyze-auto-unavailable-ai-failure` (safety_risk true!).
+Map<String, dynamic> analysisAiFailure() => analysisJson(
+      id: 104,
+      status: 'unavailable',
+      safetyRisk: true,
+      needsManualDepartment: true,
+      department: null,
+      category: null,
+      type: null,
+      priority: null,
+      summary: null,
+      solutionStatus: 'safety_blocked',
+    );
+
+/// Contract example `analyze-auto-needs-manual-department`.
+Map<String, dynamic> analysisNeedsManual() => analysisJson(
+      id: 105,
+      needsManualDepartment: true,
+      department: null,
+      category: null,
+      summary: 'Please choose the department that should handle this request.',
+      solutionStatus: 'unavailable',
+    );

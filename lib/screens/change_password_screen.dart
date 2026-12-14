@@ -26,6 +26,15 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
 
   bool _isSaving = false;
   String? _errorMessage;
+
+  // 429 countdown (contract §7, §10): the action stays disabled until it ends.
+  late final RetryCooldown _cooldown = RetryCooldown(onTick: () {
+    if (mounted) setState(() {});
+  });
+
+  /// Banner text: the live 429 countdown wins over any other error.
+  String? get _bannerMessage =>
+      _cooldown.isActive ? retryAfterMessage(_cooldown.remaining) : _errorMessage;
   Map<String, String> _fieldErrors = {};
 
   @override
@@ -62,6 +71,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     _currentPasswordController.dispose();
     _newPasswordController.dispose();
     _confirmPasswordController.dispose();
+    _cooldown.dispose();
     super.dispose();
   }
 
@@ -123,14 +133,19 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
         return;
       }
 
+      if (response.statusCode == 429) {
+        // §10: disable the action and wait the Retry-After seconds.
+        final started = _cooldown.start(Api.retryAfterSeconds(response));
+        setState(() {
+          _errorMessage = started ? null : messageForCode(code);
+          _isSaving = false;
+        });
+        return;
+      }
+
       setState(() {
         if (response.statusCode == 403) {
           _errorMessage = messageForCode(code);
-        } else if (response.statusCode == 429) {
-          final seconds = Api.retryAfterSeconds(response);
-          _errorMessage = seconds == null
-              ? messageForCode(code)
-              : 'محاولات كثيرة، يرجى الانتظار $seconds ثانية.';
         } else if (response.statusCode == 500) {
           _errorMessage = messageForCode(code);
         } else {
@@ -513,7 +528,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                     const SizedBox(height: 24),
 
                     // Inline Error Banner
-                    if (_errorMessage != null) ...[
+                    if (_bannerMessage != null) ...[
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
@@ -531,7 +546,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                _errorMessage!,
+                                _bannerMessage!,
                                 style: const TextStyle(
                                   fontFamily: 'IBM Plex Sans Arabic',
                                   fontSize: 14,
@@ -566,7 +581,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                 label: 'تحديث كلمة المرور',
                 icon: Icons.lock_reset,
                 height: 52,
-                onPressed: _isSaving ? null : _handleUpdate,
+                onPressed: (_isSaving || _cooldown.isActive) ? null : _handleUpdate,
                 isLoading: _isSaving,
               ),
             ),

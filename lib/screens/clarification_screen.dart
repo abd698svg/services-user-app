@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../core/api.dart';
@@ -18,16 +17,6 @@ class ClarificationScreen extends StatefulWidget {
 }
 
 class _ClarificationScreenState extends State<ClarificationScreen> {
-  final List<String> _clarificationOptions = [
-    'مشكلة في الأجهزة (Hardware)',
-    'مشكلة في البرامج (Software)',
-    'مشكلة في الشبكة أو الاتصال (Network)',
-    'أخرى',
-  ];
-
-  bool _isClarificationState = true;
-  String? _selectedClarificationOption;
-  final TextEditingController _detailsController = TextEditingController();
   List<Map<String, dynamic>> _departments = [];
   int? _selectedDepartmentId;
   bool _isLoadingDepartments = true;
@@ -149,31 +138,19 @@ class _ClarificationScreenState extends State<ClarificationScreen> {
     }
   }
 
-  @override
-  void dispose() {
-    _detailsController.dispose();
-    super.dispose();
-  }
-
+  /// Pops `{'department_id', 'slug', 'name'}` to AI analysis
+  /// (request-flow.md §2), which continues to Confirm submission.
   void _handleContinue() {
-    if (_isClarificationState) {
-      if (_selectedClarificationOption != null) {
-        setState(() => _isClarificationState = false);
-      }
-      return;
-    }
-
-    if (_selectedDepartmentId != null) {
-      // TODO(ai): when the AI flow exists, use this selection to continue the request submission (contract §9).
-      final dept = _departments.firstWhere(
-        (d) => d['id'] == _selectedDepartmentId,
-      );
-      Navigator.pop(context, {
-        'department_id': dept['id'],
-        'slug': dept['slug'],
-        'name': dept['name'],
-      });
-    }
+    final selectedId = _selectedDepartmentId;
+    if (selectedId == null) return;
+    final matches = _departments.where((d) => d['id'] == selectedId);
+    if (matches.isEmpty) return;
+    final dept = matches.first;
+    Navigator.pop(context, {
+      'department_id': dept['id'],
+      'slug': dept['slug'],
+      'name': dept['name'],
+    });
   }
 
   @override
@@ -189,25 +166,10 @@ class _ClarificationScreenState extends State<ClarificationScreen> {
             onPressed: () => Navigator.pop(context),
           ),
           title: Text(
-            _isClarificationState ? 'توضيح إضافي' : 'اختيار القسم',
+            'اختيار القسم',
             style: Theme.of(context).textTheme.titleLarge,
           ),
           centerTitle: true,
-          actions: [
-            // Demo toggle - remove in production
-            if (kDebugMode)
-              TextButton(
-                onPressed: () {
-                  setState(() {
-                    _isClarificationState = !_isClarificationState;
-                  });
-                },
-                child: const Text(
-                  'تبديل',
-                  style: TextStyle(fontSize: 12, color: AppColors.statusNew),
-                ),
-              ),
-          ],
         ),
         body: SafeArea(
           child: SingleChildScrollView(
@@ -218,125 +180,7 @@ class _ClarificationScreenState extends State<ClarificationScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (_isClarificationState) ...[
-                  // STATE A: Clarification UI
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: AppColors.primarySoft, // orange-50
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.info_outline,
-                          color: AppColors.primary, // orange-500
-                          size: 24,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      const Expanded(
-                        child: Text(
-                          'نحتاج إلى مزيد من المعلومات',
-                          style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.ink,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  const Text(
-                    'للتوجيه الصحيح، يرجى الإجابة على السؤال التالي:',
-                    style: TextStyle(fontSize: 14, color: AppColors.inkMuted),
-                  ),
-                  const SizedBox(height: 16),
-                  const Text(
-                    'ما هو نوع المشكلة التي تواجهها؟',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.ink,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-
-                  // Clarification Options
-                  ..._clarificationOptions.map((option) {
-                    return _buildSelectableCard(
-                      title: option,
-                      isSelected: _selectedClarificationOption == option,
-                      onTap: () {
-                        setState(() {
-                          _selectedClarificationOption = option;
-                        });
-                      },
-                    );
-                  }),
-
-                  const SizedBox(height: 24),
-
-                  // Additional Details
-                  if (_selectedClarificationOption == 'أخرى' ||
-                      _selectedClarificationOption != null) ...[
-                    TextFormField(
-                      controller: _detailsController,
-                      maxLines: 4,
-                      minLines: 3,
-                      textInputAction: TextInputAction.done,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        color: AppColors.ink,
-                      ),
-                      decoration: InputDecoration(
-                        labelText: 'تفاصيل إضافية (اختياري)',
-                        alignLabelWithHint: true,
-                        hintText: 'يرجى كتابة أي تفاصيل إضافية قد تساعدنا في فهم طلبك بشكل أفضل.',
-                        hintStyle: const TextStyle(
-                          fontSize: 14,
-                          color: AppColors.taupe,
-                        ),
-                        labelStyle: const TextStyle(
-                          color: AppColors.statusUnknown,
-                        ),
-                        floatingLabelStyle: const TextStyle(
-                          color: AppColors.primary,
-                        ),
-                        filled: true,
-                        fillColor: AppColors.surface,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 16,
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(AppRadius.input),
-                          borderSide: BorderSide(
-                            color: AppColors.border,
-                            width: 1,
-                          ),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(AppRadius.input),
-                          borderSide: BorderSide(
-                            color: AppColors.border,
-                            width: 1,
-                          ),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(AppRadius.input),
-                          borderSide: BorderSide(
-                            color: AppColors.primary,
-                            width: 1,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                  ],
-                ] else ...[
-                  // STATE B: Manual Selection UI
+                  // Manual department selection (request-flow.md decision 7)
                   Row(
                     children: [
                       Container(
@@ -408,7 +252,6 @@ class _ClarificationScreenState extends State<ClarificationScreen> {
                     }),
 
                   const SizedBox(height: 24),
-                ],
 
                 // Bottom Actions
                 Row(
@@ -454,11 +297,7 @@ class _ClarificationScreenState extends State<ClarificationScreen> {
                         label: 'متابعة',
                         icon: Icons.arrow_forward,
                         height: 52,
-                        onPressed:
-                            ((_isClarificationState &&
-                                    _selectedClarificationOption != null) ||
-                                (!_isClarificationState &&
-                                    _selectedDepartmentId != null))
+                        onPressed: _selectedDepartmentId != null
                             ? _handleContinue
                             : null,
                       ),
@@ -469,67 +308,6 @@ class _ClarificationScreenState extends State<ClarificationScreen> {
               ],
             ),
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSelectableCard({
-    required String title,
-    required bool isSelected,
-    required VoidCallback onTap,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? AppColors.primarySoft
-              : AppColors.surface, // orange-50
-          borderRadius: BorderRadius.circular(AppRadius.input),
-          border: const Border.fromBorderSide(AppBorders.outline),
-          boxShadow: const [AppDecorations.softShadow],
-        ),
-        child: Row(
-          children: [
-            // Custom Radio Indicator
-            Container(
-              width: 20,
-              height: 20,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: isSelected ? AppColors.primary : AppColors.border,
-                  width: 1,
-                ),
-              ),
-              child: isSelected
-                  ? Center(
-                      child: Container(
-                        width: 10,
-                        height: 10,
-                        decoration: BoxDecoration(
-                          color: AppColors.primary,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                    )
-                  : null,
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                title,
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-                  color: AppColors.ink,
-                ),
-              ),
-            ),
-          ],
         ),
       ),
     );

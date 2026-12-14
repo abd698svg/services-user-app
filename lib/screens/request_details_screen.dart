@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -19,6 +20,7 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
   bool _hasError = false;
   bool _started = false;
   bool _hasLoadedOnce = false;
+  String? _errorMessage;
   dynamic _requestId;
   Map<String, dynamic> _item = <String, dynamic>{};
 
@@ -49,10 +51,12 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
       setState(() {
         _isLoading = true;
         _hasError = false;
+        _errorMessage = null;
       });
     } else {
       setState(() {
         _hasError = false;
+        _errorMessage = null;
       });
     }
 
@@ -65,7 +69,8 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
     }
 
     try {
-      final response = await Api.get('/requests/$_requestId');
+      final response = await Api.get('/requests/$_requestId')
+          .timeout(const Duration(seconds: 10));
 
       if (!mounted) return;
       if (await Api.handleUnauthorized(context, response)) return;
@@ -102,16 +107,37 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
       setState(() {
         _hasError = true;
         _isLoading = false;
+        _errorMessage = _messageForFailure(
+          response.statusCode,
+          Api.errorCode(response),
+          Api.retryAfterSeconds(response),
+        );
       });
     } on SessionExpired {
       if (mounted) await Api.expireSession(context);
     } catch (_) {
+      // Network failure or timeout: retryable, never clears the session.
       if (!mounted) return;
       setState(() {
         _hasError = true;
         _isLoading = false;
+        _errorMessage = null;
       });
     }
+  }
+
+  /// Local Arabic text for a failed GET /requests/{id} (contract §7). Branches
+  /// on the stable code, never on the server message.
+  String _messageForFailure(int status, String? code, int? retryAfterSeconds) {
+    if (status == 429) {
+      return retryAfterSeconds != null
+          ? retryAfterMessage(retryAfterSeconds)
+          : messageForCode('too_many_requests');
+    }
+    if (status == 404) return messageForCode('not_found');
+    if (status == 403) return messageForCode('forbidden');
+    if (status >= 500) return messageForCode('server_error');
+    return messageForCode(code);
   }
 
   Future<void> _fetchAttachment() async {
@@ -123,7 +149,8 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
     });
 
     try {
-      final response = await Api.get('/requests/$_requestId/attachment');
+      final response = await Api.get('/requests/$_requestId/attachment')
+          .timeout(const Duration(seconds: 30)); // image bytes, up to 5 MB
 
       if (!mounted) return;
       if (await Api.handleUnauthorized(context, response)) return;
@@ -869,7 +896,7 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
         padding: const EdgeInsets.all(20),
         child: ErrorStateCard(
           title: 'تعذر تحميل تفاصيل الطلب',
-          message:
+          message: _errorMessage ??
               'ليس لديك صلاحية للوصول إلى هذا الطلب أو حدث خطأ في الاتصال.',
           onRetry: _fetchRequestDetails,
         ),

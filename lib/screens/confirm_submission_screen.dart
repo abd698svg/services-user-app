@@ -4,11 +4,18 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../core/app_header.dart';
 import '../core/app_theme.dart';
 import '../core/api.dart';
 import '../core/helpers.dart';
 import '../core/widgets/primary_gradient_button.dart';
 
+/// Last step of the request flow (docs/request-flow.md §2, §4, §5): the only
+/// screen that calls `POST /requests`, and the owner of the Idempotency-Key.
+///
+/// Receives the **payload** from AI analysis. Pops `{'field_errors': …}` when
+/// the student must fix the form on New request, and
+/// `{'analysis_dropped': true}` when it had to drop an expired `analysis_id`.
 class ConfirmSubmissionScreen extends StatefulWidget {
   const ConfirmSubmissionScreen({Key? key}) : super(key: key);
 
@@ -18,6 +25,8 @@ class ConfirmSubmissionScreen extends StatefulWidget {
 }
 
 class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
+  TextTheme get _text => Theme.of(context).textTheme;
+
   bool _isSubmitting = false;
   bool _isSuccess = false;
   String? _errorMessage;
@@ -26,6 +35,37 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
   Map<String, dynamic>? _payload;
   bool _argsLoaded = false;
   late String _idempotencyKey = _generateUuid();
+
+  /// True once an expired / used analysis_id was dropped from the payload.
+  bool _analysisDropped = false;
+
+  // 429 countdown (contract §7, §10).
+  late final RetryCooldown _cooldown = RetryCooldown(onTick: () {
+    if (mounted) setState(() {});
+  });
+
+  /// Banner text: the live 429 countdown wins over any other error.
+  String? get _bannerMessage =>
+      _cooldown.isActive ? retryAfterMessage(_cooldown.remaining) : _errorMessage;
+
+  /// Form fields the student fixes on New request (contract §7 keys).
+  static const _formFields = {
+    'title',
+    'description',
+    'location',
+    'department_id',
+    'attachment_id',
+  };
+
+  @override
+  void dispose() {
+    _cooldown.dispose();
+    super.dispose();
+  }
+
+  void _leave() {
+    Navigator.pop(context, _analysisDropped ? {'analysis_dropped': true} : null);
+  }
 
   static String _generateUuid() {
     final random = Random.secure();
@@ -64,7 +104,7 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
   }
 
   Future<void> _submitRequest() async {
-    if (_isSubmitting || _payload == null) return;
+    if (_isSubmitting || _payload == null || _cooldown.isActive) return;
 
     setState(() {
       _isSubmitting = true;
@@ -80,6 +120,8 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
           'location': _payload!['location'],
           'department_id': _payload!['department_id'],
           'attachment_id': _payload!['attachment_id'],
+          if (_payload!['analysis_id'] is int)
+            'analysis_id': _payload!['analysis_id'],
         },
         headers: {'Idempotency-Key': _idempotencyKey},
       ).timeout(const Duration(seconds: 10));
@@ -112,20 +154,13 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
           _errorMessage = messageForCode(code);
         });
       } else if (response.statusCode == 422) {
-        final errors = fieldErrors(body);
-        setState(() {
-          _isSubmitting = false;
-          _errorMessage = errors.isNotEmpty
-              ? errors.values.join('\n')
-              : messageForCode(code, fallback: body['message']?.toString());
-        });
+        _handleValidation(fieldErrors(body), code);
       } else if (response.statusCode == 429) {
-        final seconds = Api.retryAfterSeconds(response);
+        // §10: disable the action and wait the Retry-After seconds.
+        final started = _cooldown.start(Api.retryAfterSeconds(response));
         setState(() {
           _isSubmitting = false;
-          _errorMessage = seconds != null
-              ? 'طلبات كثيرة. يرجى المحاولة بعد $seconds ثانية.'
-              : messageForCode(code);
+          _errorMessage = started ? null : messageForCode(code);
         });
       } else if (response.statusCode >= 500) {
         setState(() {
@@ -167,6 +202,34 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
     }
   }
 
+  /// 422 validation_failed (request-flow.md §4).
+  void _handleValidation(Map<String, String> errors, String? code) {
+    // Fields the student must fix on New request: go back there.
+    if (errors.keys.any(_formFields.contains)) {
+      setState(() => _isSubmitting = false);
+      Navigator.pop(context, {'field_errors': errors});
+      return;
+    }
+
+    setState(() {
+      _isSubmitting = false;
+      if (errors.containsKey('analysis_id')) {
+        // Expired (24 h) or already used: send the request without it.
+        _payload!.remove('analysis_id');
+        _analysisDropped = true;
+        _idempotencyKey = _generateUuid(); // the payload changed (§10)
+        _errorMessage = errors['analysis_id'];
+      } else if (errors.containsKey('idempotency_key')) {
+        _idempotencyKey = _generateUuid();
+        _errorMessage = errors['idempotency_key'];
+      } else {
+        _errorMessage = errors.isNotEmpty
+            ? errors.values.join('\n')
+            : messageForCode(code);
+      }
+    });
+  }
+
   void _showConfirmationSheet() {
     showModalBottomSheet(
       context: context,
@@ -200,14 +263,9 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
                   ),
                 ),
                 const SizedBox(height: 24),
-                const Text(
+                Text(
                   'تأكيد الإرسال',
-                  style: TextStyle(
-                    fontFamily: 'IBM Plex Sans Arabic',
-                    fontSize: 20,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
-                  ),
+                  style: _text.titleLarge,
                 ),
                 const SizedBox(height: 16),
                 Container(
@@ -221,12 +279,7 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
                     children: [
                       Text(
                         _payload?['title']?.toString() ?? '',
-                        style: const TextStyle(
-                          fontFamily: 'IBM Plex Sans Arabic',
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.textPrimary,
-                        ),
+                        style: _text.titleMedium,
                       ),
                       const SizedBox(height: 8),
                       Row(
@@ -239,11 +292,7 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
                           const SizedBox(width: 4),
                           Text(
                             'القسم المستهدف: ${_payload?['department_name']?.toString() ?? ''}',
-                            style: const TextStyle(
-                              fontFamily: 'IBM Plex Sans Arabic',
-                              fontSize: 14,
-                              color: AppColors.statusNew,
-                            ),
+                            style: _text.bodyMedium?.copyWith(color: AppColors.statusNew),
                           ),
                         ],
                       ),
@@ -251,21 +300,16 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                const Text(
+                Text(
                   'سيتم إرسال طلبك إلى القسم المسؤول لمتابعته. هل أنت متأكد من رغبتك في الإرسال؟',
-                  style: TextStyle(
-                    fontFamily: 'IBM Plex Sans Arabic',
-                    fontSize: 14,
-                    height: 1.5,
-                    color: AppColors.textSecondary,
-                  ),
+                  style: _text.bodyMedium,
                 ),
                 const SizedBox(height: 24),
                 Row(
                   children: [
                     Expanded(
                       child: Container(
-                        height: 52,
+                        height: 58,
                         decoration: BoxDecoration(
                           color: AppColors.surface,
                           borderRadius: BorderRadius.circular(AppRadius.sm),
@@ -279,15 +323,10 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
                           child: InkWell(
                             borderRadius: BorderRadius.circular(AppRadius.sm),
                             onTap: () => Navigator.of(sheetContext).pop(),
-                            child: const Center(
+                            child: Center(
                               child: Text(
                                 'إلغاء',
-                                style: TextStyle(
-                                  fontFamily: 'IBM Plex Sans Arabic',
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.statusNew,
-                                ),
+                                style: _text.labelLarge?.copyWith(color: AppColors.statusNew),
                               ),
                             ),
                           ),
@@ -300,7 +339,6 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
                       child: PrimaryGradientButton(
                         label: 'إرسال الطلب',
                         icon: Icons.send,
-                        height: 52,
                         onPressed: () {
                           Navigator.of(sheetContext).pop();
                           _submitRequest();
@@ -320,44 +358,31 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Directionality(
+    // After success the analysis and upload are used: never go back to them
+    // (a second submit would fail or duplicate). System back goes home.
+    return PopScope(
+      canPop: !_isSuccess && !_analysisDropped,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        if (_isSuccess) {
+          Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false);
+        } else {
+          _leave();
+        }
+      },
+      child: Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: AppColors.background,
         appBar: _isSuccess
             ? null
-            : AppBar(
-                backgroundColor: AppColors.surface,
-                elevation: 0,
-                scrolledUnderElevation: 0,
-                leading: IconButton(
-                  icon: const Icon(
-                    Icons.arrow_back,
-                    color: AppColors.textPrimary,
-                  ),
-                  onPressed: () => Navigator.pop(context),
-                ),
-                title: const Text(
-                  'مراجعة الطلب',
-                  style: TextStyle(
-                    fontFamily: 'IBM Plex Sans Arabic',
-                    fontSize: 22,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                centerTitle: true,
-                bottom: const PreferredSize(
-                  preferredSize: Size.fromHeight(1),
-                  child: Divider(
-                    color: AppColors.border,
-                    height: 1,
-                    thickness: 1,
-                  ),
-                ),
-              ),
+            : AppHeader(
+              title: 'مراجعة الطلب',
+              showBackButton: true,
+              onBack: _leave,
+            ),
         body: _isSuccess ? _buildSuccessState() : _buildReviewState(),
         bottomNavigationBar: !_isSuccess ? _buildStickyBottomBar() : null,
+      ),
       ),
     );
   }
@@ -368,7 +393,7 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (_errorMessage != null) ...[
+          if (_bannerMessage != null) ...[
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
@@ -386,12 +411,8 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      _errorMessage!,
-                      style: const TextStyle(
-                        fontFamily: 'IBM Plex Sans Arabic',
-                        fontSize: 14,
-                        color: AppColors.errorText,
-                      ),
+                      _bannerMessage!,
+                      style: _text.bodyMedium?.copyWith(color: AppColors.errorText),
                     ),
                   ),
                 ],
@@ -399,23 +420,14 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
             ),
             const SizedBox(height: 16),
           ],
-          const Text(
+          Text(
             'تأكيد البيانات',
-            style: TextStyle(
-              fontFamily: 'IBM Plex Sans Arabic',
-              fontSize: 20,
-              fontWeight: FontWeight.w600,
-              color: AppColors.textPrimary,
-            ),
+            style: _text.titleLarge,
           ),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'يرجى مراجعة تفاصيل طلبك أدناه قبل الإرسال النهائي.',
-            style: TextStyle(
-              fontFamily: 'IBM Plex Sans Arabic',
-              fontSize: 14,
-              color: AppColors.textSecondary,
-            ),
+            style: _text.bodyMedium,
           ),
           const SizedBox(height: 24),
           Container(
@@ -423,30 +435,21 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               color: AppColors.surface,
-              borderRadius: BorderRadius.circular(AppRadius.lg),
-              border: Border.all(color: AppColors.border),
+              borderRadius: BorderRadius.circular(AppRadius.card),
+              border: Border.fromBorderSide(AppBorders.outline),
               boxShadow: const [AppDecorations.softShadow],
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'عنوان الطلب',
-                  style: TextStyle(
-                    fontFamily: 'IBM Plex Sans Arabic',
-                    fontSize: 12,
-                    color: AppColors.textSecondary,
-                  ),
+                  style: _text.bodySmall?.copyWith(color: AppColors.textSecondary),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   _payload?['title']?.toString() ?? '',
-                  style: const TextStyle(
-                    fontFamily: 'IBM Plex Sans Arabic',
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
-                  ),
+                  style: _text.titleMedium,
                 ),
                 const SizedBox(height: 16),
                 const Divider(color: AppColors.border, height: 1),
@@ -454,13 +457,9 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
+                    Text(
                       'القسم المستهدف',
-                      style: TextStyle(
-                        fontFamily: 'IBM Plex Sans Arabic',
-                        fontSize: 14,
-                        color: AppColors.textSecondary,
-                      ),
+                      style: _text.bodyMedium,
                     ),
                     Container(
                       padding: const EdgeInsets.symmetric(
@@ -474,12 +473,7 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
                       ),
                       child: Text(
                         _payload?['department_name']?.toString() ?? '',
-                        style: const TextStyle(
-                          fontFamily: 'IBM Plex Sans Arabic',
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.statusNew,
-                        ),
+                        style: _text.labelMedium?.copyWith(color: AppColors.statusNew),
                       ),
                     ),
                   ],
@@ -497,7 +491,7 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
       padding: const EdgeInsets.all(20.0),
       decoration: const BoxDecoration(
         color: AppColors.surface,
-        border: Border(top: BorderSide(color: AppColors.border, width: 1)),
+        border: Border(top: AppBorders.outline),
         boxShadow: [AppDecorations.softShadow],
       ),
       child: SafeArea(
@@ -505,8 +499,7 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
         child: PrimaryGradientButton(
           label: 'متابعة الإرسال',
           icon: Icons.send,
-          height: 52,
-          onPressed: (_isSubmitting || _payload == null)
+          onPressed: (_isSubmitting || _payload == null || _cooldown.isActive)
               ? null
               : _showConfirmationSheet,
           isLoading: _isSubmitting,
@@ -537,61 +530,47 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
               ),
             ),
             const SizedBox(height: 24),
-            const Text(
+            Text(
               'تم إرسال الطلب بنجاح',
               textAlign: TextAlign.center,
-              style: TextStyle(
-                fontFamily: 'IBM Plex Sans Arabic',
-                fontSize: 28,
-                height: 38 / 28,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
-              ),
+              style: _text.headlineLarge,
             ),
             const SizedBox(height: 8),
             Text(
               'رقم الطلب الخاص بك هو #$_requestId. يمكنك متابعة حالة الطلب من صفحة طلباتي.',
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontFamily: 'IBM Plex Sans Arabic',
-                fontSize: 16,
-                height: 1.5,
-                color: AppColors.textSecondary,
-              ),
+              style: _text.bodyLarge?.copyWith(color: AppColors.textSecondary),
             ),
             const SizedBox(height: 40),
 
             // Actions
             Container(
               width: double.infinity,
-              height: 52,
+              height: 58,
               decoration: BoxDecoration(
                 color: AppColors.surface,
-                borderRadius: BorderRadius.circular(AppRadius.sm),
+                borderRadius: BorderRadius.circular(AppRadius.md),
                 border: Border.all(color: AppColors.primaryDark, width: 1),
               ),
               child: Material(
                 color: Colors.transparent,
                 child: InkWell(
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
                   onTap: _requestId.isEmpty
                       ? null
                       : () {
-                          Navigator.pushReplacementNamed(
+                          // Drop the finished flow (New request → AI → here).
+                          Navigator.pushNamedAndRemoveUntil(
                             context,
                             '/request_details',
+                            (route) => route.isFirst,
                             arguments: _requestId,
                           );
                         },
-                  child: const Center(
+                  child: Center(
                     child: Text(
                       'عرض الطلب',
-                      style: TextStyle(
-                        fontFamily: 'IBM Plex Sans Arabic',
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.statusNew,
-                      ),
+                      style: _text.labelLarge?.copyWith(color: AppColors.statusNew),
                     ),
                   ),
                 ),
@@ -601,7 +580,6 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
             PrimaryGradientButton(
               label: 'العودة للرئيسية',
               icon: Icons.home,
-              height: 52,
               onPressed: () {
                 Navigator.pushNamedAndRemoveUntil(
                   context,

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../core/api.dart';
 import '../core/app_theme.dart';
+import '../core/helpers.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({Key? key}) : super(key: key);
@@ -42,7 +43,19 @@ class _SplashScreenState extends State<SplashScreen> {
       if (await Api.handleUnauthorized(context, response)) return;
       if (!mounted) return;
 
-      // Bug A: 200 OK or any non-401 error (e.g., 403, 404, 429, 500, 503) preserves the session.
+      // 403: the token belongs to an account that cannot use the student app
+      // (e.g. a department head, contract §1). Every screen would fail, so go to
+      // login with an explanation instead of /home. Only a 401 may clear the
+      // token (refactor rule 4), so it is kept; a student login replaces it.
+      if (response.statusCode == 403) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(messageForCode('forbidden'))),
+        );
+        Navigator.pushReplacementNamed(context, '/login');
+        return;
+      }
+
+      // Bug A: 200 OK or any other non-401 error (e.g., 404, 429, 500, 503) preserves the session.
       // The token is KEPT, and the user is sent to the home screen.
       Navigator.pushReplacementNamed(context, '/home');
     } on SessionExpired {

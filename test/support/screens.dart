@@ -11,5 +11,5 @@ export 'package:university_services/screens/new_request_screen.dart';
 export 'package:university_services/screens/my_requests_screen.dart';
 export 'package:university_services/screens/request_details_screen.dart';
 export 'package:university_services/screens/clarification_screen.dart';
-// If you delete ai_analysis_screen / confirm_submission_screen, nothing to do:
-// no test imports them.
+export 'package:university_services/screens/ai_analysis_screen.dart';
+export 'package:university_services/screens/confirm_submission_screen.dart';

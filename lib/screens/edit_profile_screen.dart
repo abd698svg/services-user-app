@@ -25,6 +25,15 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
   bool _isSaving = false;
   String? _errorMessage;
+
+  // 429 countdown (contract §7, §10): the action stays disabled until it ends.
+  late final RetryCooldown _cooldown = RetryCooldown(onTick: () {
+    if (mounted) setState(() {});
+  });
+
+  /// Banner text: the live 429 countdown wins over any other error.
+  String? get _bannerMessage =>
+      _cooldown.isActive ? retryAfterMessage(_cooldown.remaining) : _errorMessage;
   Map<String, String> _fieldErrors = {};
 
   @override
@@ -108,6 +117,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   @override
   void dispose() {
     _nameController.dispose();
+    _cooldown.dispose();
     super.dispose();
   }
 
@@ -168,13 +178,18 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         return;
       }
 
+      if (response.statusCode == 429) {
+        // §10: disable the action and wait the Retry-After seconds.
+        final started = _cooldown.start(Api.retryAfterSeconds(response));
+        setState(() {
+          _errorMessage = started ? null : messageForCode(code);
+          _isSaving = false;
+        });
+        return;
+      }
+
       setState(() {
-        if (response.statusCode == 429) {
-          final seconds = Api.retryAfterSeconds(response);
-          _errorMessage = seconds == null
-              ? messageForCode(code)
-              : 'محاولات كثيرة، يرجى الانتظار $seconds ثانية.';
-        } else if (response.statusCode == 500) {
+        if (response.statusCode == 500) {
           _errorMessage = messageForCode(code);
         } else {
           _errorMessage = messageForCode(
@@ -407,7 +422,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     const SizedBox(height: 24),
 
                     // Inline Error Banner
-                    if (_errorMessage != null) ...[
+                    if (_bannerMessage != null) ...[
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
@@ -425,7 +440,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                _errorMessage!,
+                                _bannerMessage!,
                                 style: const TextStyle(
                                   fontFamily: 'IBM Plex Sans Arabic',
                                   fontSize: 14,
@@ -505,7 +520,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       label: 'حفظ التغييرات',
                       icon: Icons.save,
                       height: 52,
-                      onPressed: _isSaving || !_hasUnsavedChanges
+                      onPressed: _isSaving || !_hasUnsavedChanges || _cooldown.isActive
                           ? null
                           : _handleSave,
                       isLoading: _isSaving,

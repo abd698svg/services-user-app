@@ -2,7 +2,7 @@
 
 This document is verified by `ContractConformanceTest`.
 
-**Version 1.2** · 2026-11-11 · Audience: the Flutter developer
+**Version 1.4** · 2026-12-11 · Audience: the Flutter developer
 
 This document is the single source of truth for the student mobile API. Do not
 build against anything that is not described here (see section 9).
@@ -81,9 +81,13 @@ Authorization: Bearer <token>
 2. `GET /departments` to list the departments.
 3. If attaching an image, upload it with `POST /uploads` before creating the
    request.
-4. `POST /requests` to submit the request, including the returned
-   `attachment_id` if applicable.
-5. `GET /requests` and `GET /requests/{id}` to track requests.
+4. `POST /requests/analyze` to get an optional department suggestion and
+   knowledge-based solution before submission.
+5. If the analysis answered the question and the student solved it without a
+   ticket, call `POST /analyses/{id}/solved`.
+6. Otherwise, submit it with `POST /requests`, including the returned
+   `analysis_id` and `attachment_id` if applicable.
+7. `GET /requests` and `GET /requests/{id}` to track requests.
 
 ### Endpoint summary
 
@@ -97,6 +101,8 @@ Authorization: Bearer <token>
 | `PUT /user/password` | yes | 204 | 401, 403, 422, 429 |
 | `GET /departments` | yes | 200 | 401, 403 |
 | `POST /uploads` | yes | 201 | 401, 403, 422, 429 |
+| `POST /requests/analyze` | yes | 200 | 401, 403, 422, 429 |
+| `POST /analyses/{id}/solved` | yes | 204 | 401, 403, 404, 409 `analysis_already_submitted`, 422 `analysis_not_answered`, 429 |
 | `POST /requests` | yes | 201 (new) or 200 (replay) | 401, 403, 422, 429 |
 | `GET /requests` | yes | 200 | 401, 403, 422 |
 | `GET /requests/{id}` | yes | 200 | 401, 403, 404 |
@@ -363,11 +369,292 @@ The UUID may be used once, by the same student, in `POST /requests` before it
 expires. Invalid, expired, claimed, or other-student upload IDs return `422`
 with an `errors.attachment_id` message.
 
+### POST /requests/analyze
+
+Analyzes a request before it is submitted and stores one private analysis for
+the authenticated student. It does not create a service request. Send a title
+and description; location is optional. Inputs are trimmed, and the description
+must contain 10 to 5000 characters.
+
+Omit `department_id` for automatic triage. The response may suggest a
+department, category, request type, priority, and summary. If a safe, relevant
+knowledge answer is available, it also returns steps and article sources.
+Provide an existing `department_id` to choose the department manually; the
+server skips triage and leaves category, type, priority, and summary null.
+
+The knowledge question is `title`, a newline, and `description`; location is
+not included. Safety-risk text is never sent to retrieval or answer generation.
+Whenever `safety_risk` is true, the solution is safety-blocked. Otherwise, when
+triage fails, requests manual review, or the remaining time budget is too small
+for RAG, the solution is unavailable. An AI failure still returns `200` with
+`analysis.status` set to `unavailable`; validation, authentication, and
+rate-limit errors retain their normal HTTP statuses.
+
+Clients must check `analysis.safety_risk` first. Whenever it is `true`, show the
+safety state regardless of `analysis.status`, `needs_manual_department`, or
+`solution.status`.
+
+<!-- example: analyze-auto-request -->
+```json
+{
+  "title": "Wi-Fi connection problem",
+  "description": "I cannot connect to the campus wireless network.",
+  "location": "Building A, room 204"
+}
+```
+
+<!-- example: analyze-auto-answered -->
+```json
+{
+  "analysis": {
+    "id": 101,
+    "status": "success",
+    "mode": "auto",
+    "safety_risk": false,
+    "needs_manual_department": false,
+    "suggestion": {
+      "department": {
+        "id": 1,
+        "slug": "it_support",
+        "name": {
+          "ar": "الدعم التقني",
+          "en": "IT Support"
+        }
+      },
+      "category": {
+        "key": "network",
+        "name": {
+          "ar": "الشبكة",
+          "en": "Network"
+        }
+      },
+      "type": "issue",
+      "priority": "medium",
+      "summary": "The student cannot connect to campus Wi-Fi."
+    },
+    "solution": {
+      "status": "answered",
+      "steps": [
+        "Restart the device and reconnect to the campus network."
+      ],
+      "sources": [
+        {
+          "article_id": 25,
+          "title": "Connecting to campus Wi-Fi"
+        }
+      ]
+    }
+  }
+}
+```
+
+<!-- example: analyze-auto-no-answer -->
+```json
+{
+  "analysis": {
+    "id": 102,
+    "status": "success",
+    "mode": "auto",
+    "safety_risk": false,
+    "needs_manual_department": false,
+    "suggestion": {
+      "department": {
+        "id": 1,
+        "slug": "it_support",
+        "name": {
+          "ar": "الدعم التقني",
+          "en": "IT Support"
+        }
+      },
+      "category": {
+        "key": "network",
+        "name": {
+          "ar": "الشبكة",
+          "en": "Network"
+        }
+      },
+      "type": "issue",
+      "priority": "medium",
+      "summary": "The student cannot connect to campus Wi-Fi."
+    },
+    "solution": {
+      "status": "no_answer",
+      "steps": [],
+      "sources": []
+    }
+  }
+}
+```
+
+<!-- example: analyze-auto-safety -->
+```json
+{
+  "analysis": {
+    "id": 103,
+    "status": "success",
+    "mode": "auto",
+    "safety_risk": true,
+    "needs_manual_department": false,
+    "suggestion": {
+      "department": {
+        "id": 2,
+        "slug": "maintenance_facilities",
+        "name": {
+          "ar": "الصيانة والمرافق",
+          "en": "Maintenance & Facilities"
+        }
+      },
+      "category": {
+        "key": "electricity",
+        "name": {
+          "ar": "الكهرباء",
+          "en": "Electricity"
+        }
+      },
+      "type": "issue",
+      "priority": "high",
+      "summary": "A possible electrical hazard was reported."
+    },
+    "solution": {
+      "status": "safety_blocked",
+      "steps": [],
+      "sources": []
+    }
+  }
+}
+```
+
+<!-- example: analyze-auto-unavailable-ai-failure -->
+```json
+{
+  "analysis": {
+    "id": 104,
+    "status": "unavailable",
+    "mode": "auto",
+    "safety_risk": true,
+    "needs_manual_department": true,
+    "suggestion": {
+      "department": null,
+      "category": null,
+      "type": null,
+      "priority": null,
+      "summary": null
+    },
+    "solution": {
+      "status": "safety_blocked",
+      "steps": [],
+      "sources": []
+    }
+  }
+}
+```
+
+<!-- example: analyze-auto-needs-manual-department -->
+```json
+{
+  "analysis": {
+    "id": 105,
+    "status": "success",
+    "mode": "auto",
+    "safety_risk": false,
+    "needs_manual_department": true,
+    "suggestion": {
+      "department": null,
+      "category": null,
+      "type": "issue",
+      "priority": "medium",
+      "summary": "Please choose the department that should handle this request."
+    },
+    "solution": {
+      "status": "unavailable",
+      "steps": [],
+      "sources": []
+    }
+  }
+}
+```
+
+<!-- example: analyze-manual-answered -->
+```json
+{
+  "analysis": {
+    "id": 106,
+    "status": "success",
+    "mode": "manual",
+    "safety_risk": false,
+    "needs_manual_department": false,
+    "suggestion": {
+      "department": {
+        "id": 2,
+        "slug": "maintenance_facilities",
+        "name": {
+          "ar": "الصيانة والمرافق",
+          "en": "Maintenance & Facilities"
+        }
+      },
+      "category": null,
+      "type": null,
+      "priority": null,
+      "summary": null
+    },
+    "solution": {
+      "status": "answered",
+      "steps": [
+        "Restart the device and reconnect it."
+      ],
+      "sources": [
+        {
+          "article_id": 27,
+          "title": "Facilities troubleshooting guide"
+        }
+      ]
+    }
+  }
+}
+```
+
+| Field | Rule |
+|---|---|
+| `title` | required, maximum 255 characters |
+| `description` | required, 10 to 5000 characters |
+| `location` | optional (omit or `null`), maximum 255 characters |
+| `department_id` | optional; if supplied, must identify an existing department |
+
+Strings are trimmed by the server. Character limits count Unicode characters.
+The response contains no model output, safety-term matches, confidence, scores,
+or retrieval counters. Limit: 6 analyses per minute and 30 per hour per student.
+
+### POST /analyses/{id}/solved
+
+Marks an answered analysis as solved without creating a ticket. Send no request
+body. The analysis must belong to the authenticated student; a missing or
+another-student ID returns `404 not_found`. A successful call returns `204 No
+Content` with an empty body. Repeating the call after it has been marked solved
+also returns `204`.
+
+Only analyses with `rag_status: "answered"` can be marked solved. Other RAG
+statuses return `422 analysis_not_answered`. An analysis already submitted with
+a request returns `409 analysis_already_submitted`. Limit: 20 calls per minute
+per student.
+
+<!-- example: analyses-solved-request -->
+```http
+POST /api/analyses/101/solved
+Authorization: Bearer <token>
+```
+
+<!-- example: analyses-solved-204 -->
+```http
+HTTP/1.1 204 No Content
+```
+
 ### POST /requests
 
 Submits a final request. The server decides the student, the initial status,
 routing, dates, priority and all internal classification fields; client-sent
-values for those are ignored.
+values for those are ignored. Optionally include the stored `analysis_id` from
+`POST /requests/analyze`; the client cannot supply or override any analysis
+details.
 
 To attach an image, first upload it with `POST /uploads` and supply the returned
 UUID as `attachment_id`.
@@ -379,7 +666,8 @@ UUID as `attachment_id`.
   "description": "I cannot connect to the campus wireless network.",
   "location": "Building A, room 204",
   "department_id": 1,
-  "attachment_id": "550e8400-e29b-41d4-a716-446655440000"
+  "attachment_id": "550e8400-e29b-41d4-a716-446655440000",
+  "analysis_id": 101
 }
 ```
 
@@ -390,11 +678,22 @@ UUID as `attachment_id`.
 | `location` | optional (omit or `null`), maximum 255 characters |
 | `department_id` | required, must identify an existing department |
 | `attachment_id` | optional UUID for an unexpired, unclaimed upload belonging to the authenticated student |
+| `analysis_id` | optional integer identifying an analysis belonging to this student, created within the last 24 hours, with no outcome and no linked ticket |
+
+An invalid `analysis_id` returns `422 validation_failed` with an
+`errors.analysis_id` entry. A valid analysis is linked inside the request
+transaction; the stored suggestion and summary are copied to the ticket and its
+outcome becomes `submitted`. Classification is prefilled only when the chosen
+department matches the stored suggestion, and the suggested category must be
+active and belong to that department. Selecting another department keeps the
+stored suggestion visible but leaves classification unfilled. Manual-mode
+analyses remain `student_manual` routed.
 
 Strings are trimmed by the server. Character limits count Unicode characters.
 
 Optional header: `Idempotency-Key: <UUID>`. Reuse the same key only when retrying
-the same payload, including the same `attachment_id` (see section 10). A replay
+the same payload, including the same `attachment_id` and `analysis_id` (see
+section 10). A replay
 for the same student with the same payload returns the original request with
 `200 OK` and the same body as the original `201`, without claiming the upload
 again. Reusing the key with a different payload returns `422
@@ -425,7 +724,7 @@ New request `201 Created`:
 ```
 
 Validation error `422` (keys can be `title`, `description`, `location`,
-`department_id`, `attachment_id`):
+`department_id`, `attachment_id`, `analysis_id`):
 
 <!-- example: requests-post-422 -->
 ```json
@@ -435,6 +734,21 @@ Validation error `422` (keys can be `title`, `description`, `location`,
   "errors": {
     "title": [
       "The Title field is required."
+    ]
+  }
+}
+```
+
+For an unavailable analysis, the field error is keyed by `analysis_id`:
+
+<!-- example: requests-post-422-analysis-id -->
+```json
+{
+  "code": "validation_failed",
+  "message": "The submitted data is invalid.",
+  "errors": {
+    "analysis_id": [
+      "The selected analysis is invalid, expired, already used, or not available."
     ]
   }
 }
@@ -689,6 +1003,8 @@ A limited request returns `429` with the shared JSON error body and a
 |---|---:|---|
 | `POST /register` | 5 per minute | client IP |
 | `POST /login` | 5 per minute | normalized email and client IP |
+| `POST /requests/analyze` | 6 per minute; 30 per hour | student |
+| `POST /analyses/{id}/solved` | 20 per minute | student |
 | `POST /requests` | 10 per hour | student (an idempotent replay still counts) |
 | `POST /uploads` | 20 per hour | student |
 | `PATCH /user` | 10 per minute | student |
@@ -714,7 +1030,9 @@ message texts.
 | 401 | `unauthenticated` | A valid bearer token is required (missing, expired or revoked) |
 | 403 | `forbidden` | The authenticated account cannot use student endpoints |
 | 404 | `not_found` | The resource does not exist or is not visible to this student |
+| 409 | `analysis_already_submitted` | The analysis has already been submitted with a request |
 | 422 | `validation_failed` | A field failed validation; see `errors` |
+| 422 | `analysis_not_answered` | The analysis does not contain an answer that can be marked solved |
 | 422 | `idempotency_key_reused` | The idempotency key was used with a different payload |
 | 429 | `too_many_requests` | A rate limit was exceeded; see `Retry-After` |
 | 500 | `server_error` | An unexpected server error occurred |
@@ -734,7 +1052,9 @@ These are the complete `errors` keys returned for invalid input. Endpoints with
 | `PUT /user/password` | `current_password`, `password` |
 | `GET /departments` | — |
 | `POST /uploads` | `image` |
-| `POST /requests` | `attachment_id`, `department_id`, `description`, `idempotency_key`, `location`, `title` |
+| `POST /requests/analyze` | `department_id`, `description`, `location`, `title` |
+| `POST /analyses/{id}/solved` | — |
+| `POST /requests` | `analysis_id`, `attachment_id`, `department_id`, `description`, `idempotency_key`, `location`, `title` |
 | `GET /requests` | `group` |
 | `GET /requests/{id}` | — |
 | `GET /requests/{id}/attachment` | — |
@@ -781,6 +1101,16 @@ These are the complete `errors` keys returned for invalid input. Endpoints with
 }
 ```
 
+`409 analysis_already_submitted`:
+
+<!-- example: analysis-solved-409-already-submitted -->
+```json
+{
+  "code": "analysis_already_submitted",
+  "message": "This analysis has already been submitted with a request."
+}
+```
+
 `422 validation_failed`:
 
 <!-- example: error-422-validation-failed -->
@@ -793,6 +1123,16 @@ These are the complete `errors` keys returned for invalid input. Endpoints with
       "The Full name field is required."
     ]
   }
+}
+```
+
+`422 analysis_not_answered`:
+
+<!-- example: analysis-solved-422-not-answered -->
+```json
+{
+  "code": "analysis_not_answered",
+  "message": "Only answered analyses can be marked as solved."
 }
 ```
 
@@ -833,6 +1173,21 @@ codes return Arabic messages.
 
 ## 8. Breaking changes and changelog
 
+### Version 1.4 (2026-12-11)
+
+- **Solved analyses:** added `POST /analyses/{id}/solved` with idempotent `204`
+  success, ownership checks, a 20-per-minute student limit, and distinct
+  `analysis_not_answered` / `analysis_already_submitted` errors.
+- **Analysis submission:** added optional `analysis_id` to `POST /requests`,
+  including stored-analysis linking, conditional classification prefill, and
+  `errors.analysis_id` validation. Idempotency now includes `analysis_id`.
+
+### Version 1.3 (2026-12-10)
+
+- **Request analysis:** added `POST /requests/analyze` with automatic and manual
+  department modes, safety blocking, and optional knowledge-based solutions.
+  This is additive; it does not create a request or change `POST /requests`.
+
 ### Version 1.2 (2026-11-11)
 
 - **Image attachments:** added `POST /uploads`, optional `attachment_id` on
@@ -860,7 +1215,6 @@ codes return Arabic messages.
 
 Do not build against these. Each will arrive with a new contract version.
 
-- AI analysis and suggested solutions before submitting a request.
 - Announcements.
 - Password recovery (forgot password).
 
@@ -871,9 +1225,9 @@ Until the AI analysis exists, the student always chooses the department manually
 ## 10. Client notes
 
 - **Idempotency:** generate a new UUID for every submission the user starts, reuse
-  it only when retrying the same payload (including `attachment_id`) after a
-  network failure or a server error, and generate a new one if the user edits
-  any field.
+  it only when retrying the same payload (including `attachment_id` and
+  `analysis_id`) after a network failure or a server error, and generate a new
+  one if the user edits any field.
 - **401 handling:** a 401 on `POST /login` is a credentials error to show inline. A
   401 on any other endpoint means the session is invalid: clear the token and go to
   the login screen.
@@ -891,4 +1245,3 @@ Until the AI analysis exists, the student always chooses the department manually
 - **Showing an attachment:** `GET /requests/{id}/attachment` requires the `Authorization`
   header. Load it with the HTTP client (or an image widget that accepts request headers),
   never as a public URL. Handle `404` (no image) and show a placeholder on failure.
-

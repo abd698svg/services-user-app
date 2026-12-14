@@ -1,130 +1,117 @@
-// Covers: Idempotency-Key lifecycle (§5), body shape, per-field errors, 429, success route.
+// New request is step 1 of the flow (docs/request-flow.md): it collects the form,
+// uploads the image, and hands the DRAFT to /ai_analysis. It never posts /requests;
+// those tests live in confirm_submission_test.dart.
 // Field order assumed: 0 = title, 1 = description, 2 = location.
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'fixtures.dart';
 import 'harness.dart';
 import 'screens.dart';
 
-final _uuid = RegExp(
-    r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
-
 FakeApi baseApi() => FakeApi()..reply('GET', '/departments', 200, departmentsJson());
 
 Future<void> openForm(
   WidgetTester tester,
   FakeApi api,
-  Future<void> Function(RouteLog log) body,
-) =>
+  Future<void> Function(RouteLog log) body, {
+  bool pickDepartment = true,
+}) =>
     withApi(api, () async {
       final log = await launch(tester, const NewRequestScreen(), token: 'tok');
-      await tester.pump(const Duration(milliseconds: 500)); // departments + AI stub delay
+      await tester.pump(const Duration(milliseconds: 500)); // departments
       await pumpFrames(tester);
       await enterField(tester, 0, 'Wi-Fi is down');
       await enterField(tester, 1, 'No connection in the library since this morning.');
-      await tapText(tester, 'الدعم التقني');
+      if (pickDepartment) await tapText(tester, 'الدعم التقني');
       await body(log);
     });
 
-Future<void> submit(WidgetTester tester) async {
+Future<void> continueToAnalysis(WidgetTester tester) async {
   await tapText(tester, 'متابعة');
   await pumpFrames(tester);
 }
 
+Map<String, dynamic> draftOf(RouteLog log) =>
+    Map<String, dynamic>.from(log.topArguments as Map);
+
 void main() {
-  testWidgets('POST body follows the contract; empty location is null', (tester) async {
-    final api = baseApi()..reply('POST', '/requests', 201, createdRequest());
-    await openForm(tester, api, (_) async {
-      await submit(tester);
-      final call = api.calls('POST', '/requests').single;
-      expect(call.json['title'], 'Wi-Fi is down');
-      expect(call.json['description'], 'No connection in the library since this morning.');
-      expect(call.json['department_id'], 1);
-      expect(call.json['location'], isNull);
-      expect(call.json.containsKey('name'), isFalse);
+  testWidgets('متابعة opens /ai_analysis with the draft; nothing is posted', (tester) async {
+    final api = baseApi();
+    await openForm(tester, api, (log) async {
+      await continueToAnalysis(tester);
+      expect(log.top, '/ai_analysis');
+      final draft = draftOf(log);
+      expect(draft['title'], 'Wi-Fi is down');
+      expect(draft['description'], 'No connection in the library since this morning.');
+      expect(draft['location'], isNull, reason: 'empty location is null');
+      expect(draft['department_id'], 1);
+      expect(draft['department_name'], 'الدعم التقني');
+      expect(draft['attachment_id'], isNull);
+      expect(api.calls('POST', '/requests'), isEmpty,
+          reason: 'only Confirm submission posts /requests');
+      expect(api.calls('POST', '/requests/analyze'), isEmpty,
+          reason: 'AI analysis calls analyze, not New request');
       expectContractHeaders(api);
     });
   });
 
-  testWidgets('sends an Idempotency-Key that is a UUID', (tester) async {
-    final api = baseApi()..reply('POST', '/requests', 201, createdRequest());
-    await openForm(tester, api, (_) async {
-      await submit(tester);
-      final key = api.calls('POST', '/requests').single.header('idempotency-key');
-      expect(key, isNotNull);
-      expect(_uuid.hasMatch(key!), isTrue, reason: 'got "$key"');
+  testWidgets('the department is optional (automatic triage)', (tester) async {
+    await openForm(tester, baseApi(), pickDepartment: false, (log) async {
+      await continueToAnalysis(tester);
+      expect(log.top, '/ai_analysis');
+      expect(draftOf(log)['department_id'], isNull);
     });
   });
 
-  testWidgets('retrying the SAME payload reuses the key', (tester) async {
-    final api = baseApi()
-      ..replySequence('POST', '/requests', [
-        (_) => jsonResponse(500, errorJson('server_error', 'Oops')),
-        (_) => jsonResponse(201, createdRequest()),
-      ]);
-    await openForm(tester, api, (_) async {
-      await submit(tester);
-      await submit(tester);
-      final calls = api.calls('POST', '/requests');
-      expect(calls, hasLength(2));
-      expect(calls[1].header('idempotency-key'), calls[0].header('idempotency-key'));
+  testWidgets('tapping the selected department again clears it', (tester) async {
+    await openForm(tester, baseApi(), (log) async {
+      await tapText(tester, 'الدعم التقني'); // second tap = deselect
+      await continueToAnalysis(tester);
+      expect(draftOf(log)['department_id'], isNull);
     });
   });
 
-  testWidgets('editing any field after a failure generates a NEW key', (tester) async {
-    final api = baseApi()
-      ..replySequence('POST', '/requests', [
-        (_) => jsonResponse(500, errorJson('server_error', 'Oops')),
-        (_) => jsonResponse(201, createdRequest()),
-      ]);
-    await openForm(tester, api, (_) async {
-      await submit(tester);
-      await enterField(tester, 0, 'Wi-Fi is down (building B)');
-      await submit(tester);
-      final calls = api.calls('POST', '/requests');
-      expect(calls, hasLength(2));
-      expect(calls[1].header('idempotency-key'), isNot(calls[0].header('idempotency-key')),
-          reason: 'same key + different payload => 409 idempotency_key_reused');
+  testWidgets('empty title/description: stays on the form', (tester) async {
+    final api = baseApi();
+    await withApi(api, () async {
+      final log = await launch(tester, const NewRequestScreen(), token: 'tok');
+      await pumpFrames(tester);
+      await continueToAnalysis(tester);
+      expect(log.top, '/under_test');
     });
   });
 
-  testWidgets('201 and a 200 replay both succeed and go to /my_requests', (tester) async {
-    for (final status in [201, 200]) {
-      final api = baseApi()..reply('POST', '/requests', status, createdRequest());
-      await openForm(tester, api, (log) async {
-        await submit(tester);
-        expect(log.top, '/my_requests');
+  testWidgets('422 errors relayed back from the flow appear UNDER their fields (§10)',
+      (tester) async {
+    const msg = 'الوصف قصير جداً.';
+    await openForm(tester, baseApi(), (log) async {
+      await continueToAnalysis(tester);
+      expect(log.top, '/ai_analysis');
+
+      // AI analysis (or Confirm via AI analysis) pops the server's field errors.
+      tester.state<NavigatorState>(find.byType(Navigator).first).pop({
+        'field_errors': {'description': msg},
       });
-    }
+      await pumpFrames(tester);
+
+      expect(log.top, '/under_test');
+      expectErrorUnderField(1, msg);
+    });
   });
 
-  testWidgets('422 errors.title appears UNDER the title field (§10)', (tester) async {
+  testWidgets('editing a field clears its relayed error', (tester) async {
     const msg = 'عنوان الطلب قصير جداً.';
-    final api = baseApi()
-      ..reply('POST', '/requests', 422,
-          errorJson('validation_failed', 'Invalid.', {'title': [msg]}));
-    await openForm(tester, api, (_) async {
-      await submit(tester);
+    await openForm(tester, baseApi(), (log) async {
+      await continueToAnalysis(tester);
+      tester.state<NavigatorState>(find.byType(Navigator).first).pop({
+        'field_errors': {'title': msg},
+      });
+      await pumpFrames(tester);
       expectErrorUnderField(0, msg);
-    });
-  });
 
-  testWidgets('a 401 clears the token and routes to /login', (tester) async {
-    final api = baseApi()
-      ..reply('POST', '/requests', 401, errorJson('unauthenticated', 'Unauthenticated.'));
-    await openForm(tester, api, (log) async {
-      await submit(tester);
-      await expectLoggedOut(log);
-    });
-  });
-
-  testWidgets('429 surfaces the Retry-After seconds', (tester) async {
-    final api = baseApi()
-      ..reply('POST', '/requests', 429, errorJson('too_many_requests', 'Slow down.'),
-          {'retry-after': '37'});
-    await openForm(tester, api, (_) async {
-      await submit(tester);
-      expect(find.textContaining('37'), findsWidgets);
+      await enterField(tester, 0, 'Wi-Fi is down in building B');
+      expect(find.text(msg), findsNothing);
     });
   });
 }

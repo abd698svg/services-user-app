@@ -22,6 +22,12 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
   int _selectedFilter = 0;
   bool _isLoading = true;
   bool _hasError = false;
+  String? _errorMessage;
+
+  // 429 countdown (contract §7, §10): retry stays inactive until it ends.
+  late final RetryCooldown _cooldown = RetryCooldown(onTick: () {
+    if (mounted) setState(() {});
+  });
   List<Map<String, dynamic>> _allRequests = [];
   int _requestSeq = 0;
 
@@ -33,6 +39,23 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
   @override
   void initState() {
     super.initState();
+    _fetchRequests();
+  }
+
+  @override
+  void dispose() {
+    _cooldown.dispose();
+    super.dispose();
+  }
+
+  /// Local Arabic text for the error card (contract §7): never the server message.
+  String get _errorCardMessage {
+    if (_cooldown.isActive) return retryAfterMessage(_cooldown.remaining);
+    return _errorMessage ?? 'فشل تحميل الطلبات';
+  }
+
+  void _retry() {
+    if (_cooldown.isActive) return;
     _fetchRequests();
   }
 
@@ -63,6 +86,7 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
     setState(() {
       _isLoading = true;
       _hasError = false;
+      _errorMessage = null;
       _isLoadingMore = false;
       _loadMoreFailed = false;
     });
@@ -96,10 +120,18 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
         return;
       }
 
+      final code = Api.errorCode(response);
+      if (response.statusCode == 429) {
+        _cooldown.start(Api.retryAfterSeconds(response));
+      }
       if (mounted) {
         setState(() {
           _hasError = true;
           _isLoading = false;
+          // 403 forbidden, 429 without Retry-After, 500 server_error, …
+          _errorMessage = response.statusCode >= 500
+              ? messageForCode('server_error')
+              : messageForCode(code);
         });
       }
     } on SessionExpired {
@@ -593,6 +625,17 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
   }
 
   Widget _buildEmptyState() {
+    final title = _selectedFilter == 1
+        ? 'لا توجد طلبات نشطة'
+        : _selectedFilter == 2
+        ? 'لا توجد طلبات مكتملة'
+        : 'لا توجد طلبات';
+    final subtitle = _selectedFilter == 1
+        ? 'ليس لديك طلبات قيد المعالجة حالياً.'
+        : _selectedFilter == 2
+        ? 'ستظهر طلباتك هنا بعد اكتمالها.'
+        : 'لم تقم بإنشاء أي طلب بعد.';
+
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       children: [
@@ -614,25 +657,31 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
                 ),
               ),
               const SizedBox(height: 24),
-              const Text(
-                'لا توجد طلبات',
-                style: TextStyle(
+              Text(
+                title,
+                style: const TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w600,
                   color: AppColors.ink,
                 ),
               ),
               const SizedBox(height: 8),
-              const Text(
-                'لم تقم بإنشاء أي طلبات في هذه الفئة بعد.',
-                style: TextStyle(fontSize: 14, color: AppColors.inkMuted),
+              Text(
+                subtitle,
+                style: const TextStyle(fontSize: 14, color: AppColors.inkMuted),
               ),
-              const SizedBox(height: 24),
-              PrimaryGradientButton(
-                label: 'إنشاء طلب جديد',
-                icon: Icons.add,
-                onPressed: () => Navigator.pushNamed(context, '/new_request'),
-              ),
+              if (_selectedFilter != 2) ...[
+                const SizedBox(height: 24),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: PrimaryGradientButton(
+                    label: 'إنشاء طلب جديد',
+                    icon: Icons.add,
+                    onPressed: () =>
+                        Navigator.pushNamed(context, '/new_request'),
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -646,7 +695,7 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
       padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
       children: [
         SizedBox(height: MediaQuery.of(context).size.height * 0.12),
-        ErrorStateCard(message: 'فشل تحميل الطلبات', onRetry: _fetchRequests),
+        ErrorStateCard(message: _errorCardMessage, onRetry: _retry),
       ],
     );
   }

@@ -141,28 +141,29 @@ void main() {
     }
   });
 
-  group('new request', () {
-    Future<void> fillAndSubmit(WidgetTester t) async {
-      await enterField(t, 0, 'Wi-Fi is down');
-      await enterField(t, 1, 'No connection in the library since this morning.');
-      await tapText(t, 'الدعم التقني');
-      await tapText(t, 'متابعة');
+  // Since v1.4 only Confirm submission posts /requests (docs/request-flow.md).
+  // idempotency_key_reused is a 422 in the contract (§5, §7), not a 409.
+  group('confirm submission', () {
+    Future<void> send(WidgetTester t) async {
+      await tapText(t, 'متابعة الإرسال');
+      await pumpFrames(t);
+      await tapText(t, 'إرسال الطلب');
       await pumpFrames(t);
     }
 
     for (final e in {
       403: 'forbidden',
-      409: 'idempotency_key_reused',
+      422: 'idempotency_key_reused',
       429: 'too_many_requests',
       500: 'server_error',
     }.entries) {
       testWidgets('${e.key} ${e.value}: local text, no server message, session kept',
           (tester) async {
         final api = FakeApi()
-          ..reply('GET', '/departments', 200, departmentsJson())
           ..reply('POST', '/requests', e.key, errorJson(e.value, leak), {'retry-after': '37'});
-        await onScreen(tester, api, const NewRequestScreen(), (log) async {
-          await fillAndSubmit(tester);
+        await onScreen(tester, api, const ConfirmSubmissionScreen(), args: confirmPayload(),
+            (log) async {
+          await send(tester);
           expectNoException(tester);
           expectNoLeak();
           expect(await storedToken(), 'tok');
@@ -172,17 +173,16 @@ void main() {
       });
     }
 
-    testWidgets('409 idempotency_key_reused: the next submit uses a FRESH key', (tester) async {
+    testWidgets('422 idempotency_key_reused: the next submit uses a FRESH key', (tester) async {
       final api = FakeApi()
-        ..reply('GET', '/departments', 200, departmentsJson())
         ..replySequence('POST', '/requests', [
-          (_) => jsonResponse(409, errorJson('idempotency_key_reused', leak)),
+          (_) => jsonResponse(422, errorJson('idempotency_key_reused', leak)),
           (_) => jsonResponse(201, createdRequest()),
         ]);
-      await onScreen(tester, api, const NewRequestScreen(), (_) async {
-        await fillAndSubmit(tester);
-        await tapText(tester, 'متابعة');
-        await pumpFrames(tester);
+      await onScreen(tester, api, const ConfirmSubmissionScreen(), args: confirmPayload(),
+          (_) async {
+        await send(tester);
+        await send(tester);
         final calls = api.calls('POST', '/requests');
         expect(calls, hasLength(2));
         expect(calls[1].header('idempotency-key'), isNot(calls[0].header('idempotency-key')));

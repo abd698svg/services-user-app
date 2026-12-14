@@ -96,30 +96,24 @@ void main() {
     expect(RegExp(r'length\s*>\s*100').hasMatch(c), isFalse);
   });
 
-  _forFile('home_screen.dart', 'does not advertise the unavailable AI feature (§9)', (c) {
-    expect(c.contains('الذكاء') || RegExp(r'\bAI\b').hasMatch(c), isFalse,
-        reason: 'AI analysis is "Not yet available"; remove it from Home');
-  });
-
   _forFile('confirm_submission_screen.dart', 'does not fabricate a request id', (c) {
     expect(c.contains("'1024'"), isFalse,
         reason: 'this mock tells the student a request was submitted when it was not');
   });
 
-  test('mock screens are not reachable from main.dart or other screens', () {
-    const mocks = {
-      'ai_analysis_screen.dart': 'AiAnalysisScreen',
-      'confirm_submission_screen.dart': 'ConfirmSubmissionScreen',
-    };
-    for (final e in mocks.entries) {
-      final self = _file(e.key);
-      if (self == null) continue; // deleted: best outcome
-      final users = _dartFiles()
-          .where((f) => f.path != self.path && _code(f).contains(e.value))
-          .map((f) => f.path)
-          .toList();
-      expect(users, isEmpty,
-          reason: '${e.value} is a static mock (§9) but is referenced by $users');
-    }
+  // Since contract v1.3/v1.4 the AI analysis and Confirm submission screens are
+  // real (docs/request-flow.md), so the old "mock screens are unreachable" and
+  // "Home does not advertise AI" guards were removed. These replace them:
+  _forFile('ai_analysis_screen.dart', 'has no demo toggle or mock data', (c) {
+    expect(c.contains('محاكاة فشل'), isFalse, reason: 'demo button must not ship');
+    expect(c.contains('aiData'), isFalse, reason: 'mock analysis data must be gone');
+  });
+
+  _forFile('new_request_screen.dart', 'does not post /requests (Confirm submission does)', (c) {
+    expect(RegExp(r"""Api\.post\(\s*['"]/requests['"]""").hasMatch(c), isFalse);
+  });
+
+  _forFile('clarification_screen.dart', 'has no debug toggle', (c) {
+    expect(c.contains('kDebugMode'), isFalse);
   });
 }

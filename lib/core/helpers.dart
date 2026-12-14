@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'api.dart';
 
 /// Reads {"ar": "...", "en": "..."} in the app language, falls back to the other one.
@@ -44,6 +46,10 @@ String messageForCode(String? code, {String? fallback}) {
       return 'البيانات المدخلة غير صحيحة.';
     case 'idempotency_key_reused':
       return 'تعذر إرسال الطلب، يرجى المحاولة مرة أخرى.';
+    case 'analysis_not_answered':
+      return 'لا يحتوي هذا التحليل على حل يمكن تأكيده.';
+    case 'analysis_already_submitted':
+      return 'تم إرسال هذا التحليل مع طلب سابق.';
     case 'too_many_requests':
       return 'محاولات كثيرة، يرجى الانتظار قليلاً.';
     case 'server_error':
@@ -51,4 +57,69 @@ String messageForCode(String? code, {String? fallback}) {
     default:
       return fallback ?? 'حدث خطأ غير متوقع.';
   }
+}
+
+/// Arabic text for a 429 while the Retry-After wait is running.
+String retryAfterMessage(int seconds) =>
+    'محاولات كثيرة، يرجى الانتظار $seconds ثانية.';
+
+/// Counts down a 429 `Retry-After` wait (contract §7, §10: disable the action
+/// and wait the number of seconds in `Retry-After`).
+///
+/// Usage in a State:
+///   late final _cooldown = RetryCooldown(onTick: () {
+///     if (mounted) setState(() {});
+///   });
+///   @override void dispose() { _cooldown.dispose(); super.dispose(); }
+///
+///   // on a 429:
+///   if (!_cooldown.start(Api.retryAfterSeconds(response))) {
+///     _errorMessage = messageForCode(Api.errorCode(response));
+///   }
+///
+///   // button:   onPressed: (_isLoading || _cooldown.isActive) ? null : _submit
+///   // banner:   _cooldown.isActive ? retryAfterMessage(_cooldown.remaining) : _errorMessage
+class RetryCooldown {
+  RetryCooldown({required this.onTick});
+
+  /// Called once when the countdown starts, every second, and when it ends.
+  final void Function() onTick;
+
+  Timer? _timer;
+  int _remaining = 0;
+
+  /// Seconds left; 0 when no countdown is running.
+  int get remaining => _remaining;
+
+  /// True while the action must stay disabled.
+  bool get isActive => _remaining > 0;
+
+  /// Starts (or restarts) the countdown. Returns false and does nothing when
+  /// [seconds] is null or not positive (no usable Retry-After header).
+  bool start(int? seconds) {
+    if (seconds == null || seconds <= 0) return false;
+    _timer?.cancel();
+    _remaining = seconds;
+    onTick();
+    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      _remaining--;
+      if (_remaining <= 0) {
+        _remaining = 0;
+        timer.cancel();
+        _timer = null;
+      }
+      onTick();
+    });
+    return true;
+  }
+
+  /// Stops the countdown without calling [onTick].
+  void cancel() {
+    _timer?.cancel();
+    _timer = null;
+    _remaining = 0;
+  }
+
+  /// Call from State.dispose().
+  void dispose() => cancel();
 }

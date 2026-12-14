@@ -1,23 +1,22 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../core/api.dart';
 import '../core/helpers.dart';
+import '../core/app_header.dart';
 import '../core/app_theme.dart';
 import '../core/widgets/error_state_card.dart';
 import '../core/widgets/primary_gradient_button.dart';
 
-/// Whether the AI has produced (or can produce) a department suggestion.
+/// First step of the request flow (docs/request-flow.md §2): collects the
+/// form, uploads the image (`POST /uploads`), then hands the **draft** to
+/// AI analysis. It never calls `POST /requests` itself; Confirm submission does.
 ///
-/// Per the API contract (v1.2, §9) AI classification is not available yet,
-/// so `_tryAiClassification` always resolves to [unavailable] for now. The
-/// enum exists so that once the endpoint ships, only that method changes.
-enum AiClassificationStatus { checking, available, unavailable }
-
+/// AI analysis pops `{'field_errors': Map<String, String>}` back here when the
+/// server rejects a field (on analyze or on submit).
 class NewRequestScreen extends StatefulWidget {
   const NewRequestScreen({super.key});
 
@@ -26,6 +25,8 @@ class NewRequestScreen extends StatefulWidget {
 }
 
 class _NewRequestScreenState extends State<NewRequestScreen> {
+  TextTheme get _text => Theme.of(context).textTheme;
+
   final _formKey = GlobalKey<FormState>();
   final _titleController = TextEditingController();
   final _descriptionController = TextEditingController();
@@ -37,17 +38,12 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
   String? _imageError;
   String? _attachmentId;
 
-  // AI / department state
-  AiClassificationStatus _aiStatus = AiClassificationStatus.checking;
+  // Department state (optional: empty = automatic triage, decision 6)
   List<Map<String, dynamic>> _departments = [];
   bool _isLoadingDepartments = false;
   String? _departmentError;
   Map<String, String> _fieldErrors = const {};
   int? _selectedDepartmentId;
-
-  // Idempotency (contract §5, §10). Regenerated on successful submit and
-  // whenever the user edits the payload after a failed attempt.
-  String _idempotencyKey = _generateUuid();
 
   @override
   void initState() {
@@ -64,23 +60,7 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
   }
 
   Future<void> _initialize() async {
-    // Run both in parallel; the UI renders whichever finishes first.
-    await Future.wait([_loadDepartments(), _tryAiClassification()]);
-  }
-
-  /// AI classification is *not* part of the current contract (v1.2 §9).
-  /// When the endpoint ships, this method should:
-  ///   - POST the title/description to the analysis endpoint
-  ///   - on 200: set `_selectedDepartmentId` from the suggestion and
-  ///     `_aiStatus = available`
-  ///   - on any error/timeout: set `_aiStatus = unavailable` so the
-  ///     manual picker below is shown.
-  Future<void> _tryAiClassification() async {
-    await Future.delayed(const Duration(milliseconds: 300));
-    if (!mounted) return;
-    setState(() {
-      _aiStatus = AiClassificationStatus.unavailable;
-    });
+    await _loadDepartments();
   }
 
   Future<void> _loadDepartments() async {
@@ -161,14 +141,9 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
     }
   }
 
-  bool _attemptFailed = false;
-
+  /// Clears the error of the field the student just changed.
   void _payloadEdited([String? field]) {
-    if (_attemptFailed) {
-      _idempotencyKey = _generateUuid();
-    }
     setState(() {
-      _attemptFailed = false;
       _errorMessage = null;
       if (field == null) {
         _fieldErrors = const {};
@@ -188,13 +163,10 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
 
     if (!_formKey.currentState!.validate()) return;
 
-    if (_selectedDepartmentId == null) {
-      setState(() => _errorMessage = 'يرجى اختيار القسم المسؤول عن طلبك.');
-      return;
-    }
-
     setState(() => _isLoading = true);
 
+    // 1. Upload the image first (contract §1 step 3); keep its id while the
+    //    student goes back and forth (request-flow.md §6).
     if (_pickedImage != null && _attachmentId == null) {
       setState(() => _imageError = null);
       try {
@@ -202,7 +174,7 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
           '/uploads',
           field: 'image',
           filePath: _pickedImage!.path,
-        ).timeout(const Duration(seconds: 10));
+        ).timeout(const Duration(seconds: 60)); // up to 5 MB on a slow network
 
         if (!mounted) return;
         if (await Api.handleUnauthorized(context, up)) return;
@@ -231,8 +203,8 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
           setState(() {
             _isLoading = false;
             _errorMessage = seconds == null
-                ? 'محاولات كثيرة، يرجى الانتظار قليلاً.'
-                : 'طلبات كثيرة. يرجى المحاولة بعد $seconds ثانية.';
+                ? messageForCode('too_many_requests')
+                : retryAfterMessage(seconds);
           });
           return;
         } else {
@@ -244,6 +216,7 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
         }
       } on SessionExpired {
         if (mounted) await Api.expireSession(context);
+        return; // the session is gone: never go on
       } on SocketException {
         if (mounted) {
           setState(() {
@@ -271,146 +244,55 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
       }
     }
 
-    final body = <String, dynamic>{
+    if (!mounted) return;
+    setState(() => _isLoading = false);
+
+    // 2. Hand the draft to AI analysis (request-flow.md §2).
+    final location = _locationController.text.trim();
+    final selected = _departments.where((d) => d['id'] == _selectedDepartmentId);
+    final draft = <String, dynamic>{
       'title': _titleController.text.trim(),
       'description': _descriptionController.text.trim(),
-      'location': _locationController.text.trim().isEmpty
-          ? null
-          : _locationController.text.trim(),
+      'location': location.isEmpty ? null : location,
       'department_id': _selectedDepartmentId,
+      'department_name': selected.isEmpty ? null : selected.first['name'],
       'attachment_id': _attachmentId,
     };
 
-    try {
-      final response = await Api.post(
-        '/requests',
-        body: body,
-        headers: {'Idempotency-Key': _idempotencyKey},
-      ).timeout(const Duration(seconds: 10));
-
-      if (!mounted) return;
-      if (await Api.handleUnauthorized(context, response)) return;
-
-      if (response.statusCode == 200 || response.statusCode == 201) {
-        setState(() {
-          _isLoading = false;
-          _attemptFailed = false;
-          _idempotencyKey = _generateUuid();
-        });
-        if (!mounted) return;
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('تم إرسال الطلب بنجاح')));
-        Navigator.pushReplacementNamed(context, '/my_requests');
-        return;
-      }
-
-      final code = Api.errorCode(response);
-      final data = Api.decode(response);
-
-      if (response.statusCode == 409 || code == 'idempotency_key_reused') {
-        setState(() {
-          _attemptFailed = true;
-          _isLoading = false;
-          _idempotencyKey = _generateUuid();
-          _errorMessage =
-              'تم استخدام مفتاح الإرسال مسبقاً، يرجى إرسال الطلب مرة أخرى.';
-        });
-        return;
-      }
-
-      if (response.statusCode == 422) {
-        setState(() {
-          _attemptFailed = true;
-          _isLoading = false;
-          _fieldErrors = fieldErrors(data);
-
-          final attachmentError = _fieldErrors['attachment_id'];
-          if (attachmentError != null) {
-            _attachmentId = null;
-            _idempotencyKey = _generateUuid();
-            _imageError = attachmentError;
-            _fieldErrors = const {};
-            _errorMessage = null;
-            return;
-          }
-
-          const inlineKeys = {
-            'title',
-            'description',
-            'location',
-            'department_id',
-          };
-          final other = _fieldErrors.entries
-              .where((e) => !inlineKeys.contains(e.key))
-              .map((e) => e.value)
-              .toList();
-
-          if (other.isNotEmpty) {
-            _errorMessage = other.join('\n');
-          } else if (_fieldErrors.isEmpty) {
-            _errorMessage = messageForCode(
-              code,
-              fallback: data['message']?.toString(),
-            );
-          } else {
-            _errorMessage = null;
-          }
-        });
-        return;
-      }
-
-      if (response.statusCode == 429) {
-        final seconds = Api.retryAfterSeconds(response);
-        setState(() {
-          _attemptFailed = true;
-          _isLoading = false;
-          _errorMessage = seconds == null
-              ? messageForCode(code)
-              : 'طلبات كثيرة. يرجى المحاولة بعد $seconds ثانية.';
-        });
-        return;
-      }
-
-      setState(() {
-        _attemptFailed = true;
-        _isLoading = false;
-        if (response.statusCode >= 500) {
-          _errorMessage = 'تعذر إرسال الطلب. يرجى المحاولة مرة أخرى.';
-        } else {
-          _errorMessage = messageForCode(
-            code,
-            fallback: data['message']?.toString(),
-          );
-        }
-      });
-    } on SessionExpired {
-      if (mounted) await Api.expireSession(context);
-    } on SocketException {
-      if (mounted) {
-        setState(() {
-          _attemptFailed = true;
-          _errorMessage = 'تعذر الاتصال بالخادم. يرجى المحاولة مرة أخرى.';
-          _isLoading = false;
-        });
-      }
-    } on TimeoutException {
-      if (mounted) {
-        setState(() {
-          _attemptFailed = true;
-          _errorMessage = 'تعذر الاتصال بالخادم. يرجى المحاولة مرة أخرى.';
-          _isLoading = false;
-        });
-      }
-    } catch (_) {
-      if (mounted) {
-        setState(() {
-          _attemptFailed = true;
-          _errorMessage = 'تعذر الاتصال بالخادم. يرجى المحاولة مرة أخرى.';
-          _isLoading = false;
-        });
-      }
+    final result = await Navigator.pushNamed(
+      context,
+      '/ai_analysis',
+      arguments: draft,
+    );
+    if (!mounted) return;
+    if (result is Map && result['field_errors'] is Map) {
+      _applyServerErrors(Map<String, String>.from(
+        (result['field_errors'] as Map).map(
+          (key, value) => MapEntry(key.toString(), value.toString()),
+        ),
+      ));
     }
+  }
+
+  /// Shows 422 field errors relayed from analyze or submit (contract §7).
+  void _applyServerErrors(Map<String, String> errors) {
+    const inlineKeys = {'title', 'description', 'location', 'department_id'};
+    setState(() {
+      final attachmentError = errors['attachment_id'];
+      if (attachmentError != null) {
+        // Expired / claimed upload: upload the same image again next time.
+        _attachmentId = null;
+        _imageError = attachmentError;
+      }
+      _fieldErrors = Map.fromEntries(
+        errors.entries.where((e) => inlineKeys.contains(e.key)),
+      );
+      final other = errors.entries
+          .where((e) => !inlineKeys.contains(e.key) && e.key != 'attachment_id')
+          .map((e) => e.value)
+          .toList();
+      _errorMessage = other.isEmpty ? null : other.join('\n');
+    });
   }
 
   Future<void> _pickImage() async {
@@ -462,39 +344,15 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
     return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
   }
 
-  static String _generateUuid() {
-    // Simple v4-shaped UUID. Prefer the `uuid` package in production.
-    final rand = Random.secure();
-    final bytes = List<int>.generate(16, (_) => rand.nextInt(256));
-    bytes[6] = (bytes[6] & 0x0f) | 0x40;
-    bytes[8] = (bytes[8] & 0x3f) | 0x80;
-    final hex = bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
-    return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-'
-        '${hex.substring(12, 16)}-${hex.substring(16, 20)}-'
-        '${hex.substring(20)}';
-  }
-
   @override
   Widget build(BuildContext context) {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: AppColors.background,
-        appBar: AppBar(
-          backgroundColor: AppColors.surface,
-          leading: IconButton(
-            icon: const Icon(Icons.arrow_back, color: AppColors.ink),
-            onPressed: () => Navigator.pop(context),
-          ),
-          title: const Text(
-            'طلب جديد',
-            style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.w600,
-              color: AppColors.ink,
-            ),
-          ),
-          centerTitle: true,
+        appBar: AppHeader(
+          title: 'طلب جديد',
+          showBackButton: true,
+          onBack: () => Navigator.pop(context),
         ),
         body: SafeArea(
           child: SingleChildScrollView(
@@ -507,22 +365,14 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'صف مشكلتك أو استفسارك',
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.ink,
-                    ),
+                    style: _text.titleLarge,
                   ),
                   const SizedBox(height: 8),
-                  const Text(
+                  Text(
                     'سيساعدك فريقنا في توجيه طلبك إلى القسم المختص. يرجى تقديم أكبر قدر من التفاصيل.',
-                    style: TextStyle(
-                      fontSize: 14,
-                      height: 1.5,
-                      color: AppColors.inkMuted,
-                    ),
+                    style: _text.bodyMedium,
                   ),
                   const SizedBox(height: 24),
 
@@ -531,51 +381,11 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
                     controller: _titleController,
                     onChanged: (_) => _payloadEdited('title'),
                     textInputAction: TextInputAction.next,
-                    style: const TextStyle(fontSize: 16, color: AppColors.ink),
+                    style: _text.bodyLarge,
                     decoration: InputDecoration(
                       labelText: 'عنوان الطلب',
                       errorText: _fieldErrors['title'],
                       hintText: 'مثال: مشكلة في الاتصال بالشبكة',
-                      labelStyle: const TextStyle(
-                        color: AppColors.statusUnknown,
-                      ),
-                      floatingLabelStyle: const TextStyle(
-                        color: AppColors.primary,
-                      ),
-                      filled: true,
-                      fillColor: AppColors.surface,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 18,
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(AppRadius.input),
-                        borderSide: BorderSide(
-                          color: AppColors.border,
-                          width: 1,
-                        ),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(AppRadius.input),
-                        borderSide: BorderSide(
-                          color: AppColors.border,
-                          width: 1,
-                        ),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(AppRadius.input),
-                        borderSide: BorderSide(
-                          color: AppColors.primary,
-                          width: 1,
-                        ),
-                      ),
-                      errorBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(AppRadius.input),
-                        borderSide: BorderSide(
-                          color: AppColors.error,
-                          width: 1,
-                        ),
-                      ),
                     ),
                     validator: (v) => (v == null || v.trim().isEmpty)
                         ? 'الرجاء إدخال عنوان الطلب'
@@ -590,56 +400,12 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
                     maxLines: 6,
                     minLines: 4,
                     textInputAction: TextInputAction.newline,
-                    style: const TextStyle(fontSize: 16, color: AppColors.ink),
+                    style: _text.bodyLarge,
                     decoration: InputDecoration(
                       labelText: 'وصف المشكلة أو الاستفسار',
                       errorText: _fieldErrors['description'],
                       alignLabelWithHint: true,
                       hintText: 'يرجى وصف ما حدث، ومتى بدأ، وأين يقع المكان. كلما زادت التفاصيل، كان التوجيه أدق.',
-                      hintStyle: const TextStyle(
-                        fontSize: 14,
-                        color: AppColors.taupe,
-                      ),
-                      labelStyle: const TextStyle(
-                        color: AppColors.statusUnknown,
-                      ),
-                      floatingLabelStyle: const TextStyle(
-                        color: AppColors.primary,
-                      ),
-                      filled: true,
-                      fillColor: AppColors.surface,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 16,
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(AppRadius.input),
-                        borderSide: BorderSide(
-                          color: AppColors.border,
-                          width: 1,
-                        ),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(AppRadius.input),
-                        borderSide: BorderSide(
-                          color: AppColors.border,
-                          width: 1,
-                        ),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(AppRadius.input),
-                        borderSide: BorderSide(
-                          color: AppColors.primary,
-                          width: 1,
-                        ),
-                      ),
-                      errorBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(AppRadius.input),
-                        borderSide: BorderSide(
-                          color: AppColors.error,
-                          width: 1,
-                        ),
-                      ),
                     ),
                     validator: (v) => (v == null || v.trim().isEmpty)
                         ? 'الرجاء إدخال وصف للمشكلة'
@@ -647,7 +413,7 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
                   ),
                   const SizedBox(height: 8),
                   Row(
-                    children: const [
+                    children: [
                       Icon(
                         Icons.auto_awesome,
                         size: 14,
@@ -657,10 +423,7 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
                       Expanded(
                         child: Text(
                           'سنحاول تحديد القسم المناسب تلقائياً بناءً على وصفك.',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: AppColors.statusUnknown,
-                          ),
+                          style: _text.bodySmall?.copyWith(color: AppColors.statusUnknown),
                         ),
                       ),
                     ],
@@ -672,70 +435,27 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
                     controller: _locationController,
                     onChanged: (_) => _payloadEdited('location'),
                     textInputAction: TextInputAction.done,
-                    style: const TextStyle(fontSize: 16, color: AppColors.ink),
+                    style: _text.bodyLarge,
                     decoration: InputDecoration(
                       labelText: 'الموقع (اختياري)',
                       errorText: _fieldErrors['location'],
                       hintText:
                           'مثال: مبنى كلية الهندسة، الطابق الثاني، مختبر 204',
-                      labelStyle: const TextStyle(
-                        color: AppColors.statusUnknown,
-                      ),
-                      floatingLabelStyle: const TextStyle(
-                        color: AppColors.primary,
-                      ),
-                      filled: true,
-                      fillColor: AppColors.surface,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 18,
-                      ),
-                      prefixIcon: const Icon(
-                        Icons.location_on_outlined,
-                        color: AppColors.statusUnknown,
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(AppRadius.input),
-                        borderSide: BorderSide(
-                          color: AppColors.border,
-                          width: 1,
-                        ),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(AppRadius.input),
-                        borderSide: BorderSide(
-                          color: AppColors.border,
-                          width: 1,
-                        ),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(AppRadius.input),
-                        borderSide: BorderSide(
-                          color: AppColors.primary,
-                          width: 1,
-                        ),
-                      ),
+                      prefixIcon: const Icon(Icons.location_on_outlined),
                     ),
                   ),
 
-                  // ---------------------------------------------------------------
-                  // NEW: manual department picker (fallback when AI is unavailable)
-                  // ---------------------------------------------------------------
-                  if (_aiStatus != AiClassificationStatus.available) ...[
-                    const SizedBox(height: 24),
-                    _buildDepartmentPicker(),
-                  ],
+                  // Optional department (request-flow.md decision 6):
+                  // empty = automatic triage, chosen = manual mode.
+                  const SizedBox(height: 24),
+                  _buildDepartmentPicker(),
 
                   const SizedBox(height: 24),
 
                   // Attachment
-                  const Text(
+                  Text(
                     'إرفاق صورة (اختياري)',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.ink,
-                    ),
+                    style: _text.bodyMedium?.copyWith(fontWeight: FontWeight.w600, color: AppColors.ink),
                   ),
                   const SizedBox(height: 8),
                   if (_pickedImage == null)
@@ -754,7 +474,7 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
                         ),
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
-                          children: const [
+                          children: [
                             Icon(
                               Icons.add_photo_alternate_outlined,
                               size: 32,
@@ -763,11 +483,7 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
                             SizedBox(height: 8),
                             Text(
                               'اضغط لاختيار صورة من جهازك',
-                              style: TextStyle(
-                                fontSize: 14,
-                                color: AppColors.statusNew,
-                                fontWeight: FontWeight.w500,
-                              ),
+                              style: _text.bodyMedium?.copyWith(fontWeight: FontWeight.w500, color: AppColors.statusNew),
                             ),
                           ],
                         ),
@@ -779,7 +495,7 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
                       decoration: BoxDecoration(
                         color: AppColors.surface,
                         borderRadius: BorderRadius.circular(AppRadius.input),
-                        border: Border.all(color: AppColors.border),
+                        border: Border.fromBorderSide(AppBorders.outline),
                       ),
                       child: Row(
                         children: [
@@ -809,10 +525,7 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
                               _pickedImage!.name,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 14,
-                                color: AppColors.ink,
-                              ),
+                              style: _text.bodyMedium?.copyWith(color: AppColors.ink),
                             ),
                           ),
                           FutureBuilder<int>(
@@ -826,10 +539,7 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
                                 padding: const EdgeInsets.only(right: 8),
                                 child: Text(
                                   label,
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    color: AppColors.statusUnknown,
-                                  ),
+                                  style: _text.bodySmall?.copyWith(color: AppColors.statusUnknown),
                                 ),
                               );
                             },
@@ -855,10 +565,7 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
                     const SizedBox(height: 8),
                     Text(
                       _imageError!,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: AppColors.error,
-                      ),
+                      style: _text.bodySmall?.copyWith(color: AppColors.error),
                     ),
                   ],
                   const SizedBox(height: 32),
@@ -885,10 +592,7 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
                           Expanded(
                             child: Text(
                               _errorMessage!,
-                              style: const TextStyle(
-                                fontSize: 14,
-                                color: AppColors.error,
-                              ),
+                              style: _text.bodyMedium?.copyWith(color: AppColors.error),
                             ),
                           ),
                         ],
@@ -897,13 +601,11 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
                     const SizedBox(height: 16),
                   ],
 
-                  // Continue button — disabled until a department is picked
+                  // Continue → AI analysis (the department is optional)
                   PrimaryGradientButton(
                     label: 'متابعة',
                     icon: Icons.arrow_forward,
-                    onPressed: (_isLoading || _selectedDepartmentId == null)
-                        ? null
-                        : _handleContinue,
+                    onPressed: _isLoading ? null : _handleContinue,
                     isLoading: _isLoading,
                   ),
                   const SizedBox(height: 24),
@@ -921,18 +623,18 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
   // ---------------------------------------------------------------------------
 
   Widget _buildDepartmentPicker() {
-    if (_isLoadingDepartments || _aiStatus == AiClassificationStatus.checking) {
+    if (_isLoadingDepartments) {
       return Container(
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
           color: AppColors.surface,
-          borderRadius: BorderRadius.circular(AppRadius.input),
+          borderRadius: BorderRadius.circular(AppRadius.card),
           border: const Border.fromBorderSide(AppBorders.outline),
           boxShadow: const [AppDecorations.softShadow],
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
-          children: const [
+          children: [
             SizedBox(
               width: 20,
               height: 20,
@@ -944,7 +646,7 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
             SizedBox(width: 12),
             Text(
               'جارٍ تجهيز قائمة الأقسام...',
-              style: TextStyle(fontSize: 14, color: AppColors.inkMuted),
+              style: _text.bodyMedium,
             ),
           ],
         ),
@@ -959,9 +661,9 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
     }
 
     if (_departments.isEmpty) {
-      return const Text(
+      return Text(
         'لا توجد أقسام متاحة حالياً.',
-        style: TextStyle(fontSize: 14, color: AppColors.inkMuted),
+        style: _text.bodyMedium,
       );
     }
 
@@ -969,17 +671,13 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
-          children: const [
+          children: [
             Icon(Icons.info_outline, size: 18, color: AppColors.primary),
             SizedBox(width: 6),
             Expanded(
               child: Text(
-                'لم نتمكن من تحديد القسم تلقائياً. يرجى اختيار القسم الأقرب لطبيعة طلبك:',
-                style: TextStyle(
-                  fontSize: 14,
-                  height: 1.5,
-                  color: AppColors.inkMuted,
-                ),
+                'اختياري: إذا كنت تعرف القسم المسؤول فاختره، وإلا سنقترحه تلقائياً.',
+                style: _text.bodyMedium,
               ),
             ),
           ],
@@ -990,7 +688,7 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
             padding: const EdgeInsets.only(bottom: 12),
             child: Text(
               _fieldErrors['department_id']!,
-              style: const TextStyle(fontSize: 13, color: AppColors.error),
+              style: _text.bodySmall?.copyWith(color: AppColors.error),
             ),
           ),
         ..._departments.map(_buildDepartmentCard),
@@ -1006,36 +704,35 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
     return GestureDetector(
       onTap: () {
         _payloadEdited("department_id");
-        setState(() => _selectedDepartmentId = id);
+        // Tap again to clear: the department is optional.
+        setState(() => _selectedDepartmentId = isSelected ? null : id);
       },
       child: Container(
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: isSelected ? AppColors.primarySoft : AppColors.surface,
-          borderRadius: BorderRadius.circular(AppRadius.input),
+          borderRadius: BorderRadius.circular(AppRadius.card),
           border: const Border.fromBorderSide(AppBorders.outline),
           boxShadow: const [AppDecorations.softShadow],
         ),
         child: Row(
           children: [
             Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
+              width: 48,
+              height: 48,
+              decoration: const BoxDecoration(
                 color: AppColors.primarySoft,
                 shape: BoxShape.circle,
               ),
-              child: Icon(icon, color: AppColors.statusNew, size: 22),
+              child: Icon(icon, color: AppColors.statusNew, size: 24),
             ),
-            const SizedBox(width: 14),
+            const SizedBox(width: 16),
             Expanded(
               child: Text(
                 dept['name'] as String? ?? '',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                  color: AppColors.ink,
+                style: _text.titleMedium?.copyWith(
+                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
                 ),
               ),
             ),

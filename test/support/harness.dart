@@ -106,6 +106,14 @@ class RouteLog extends NavigatorObserver {
     return null;
   }
 
+  /// Arguments of the top-most NAMED route (what a screen passed to the next one).
+  Object? get topArguments {
+    for (final r in _routes.reversed) {
+      if (r.settings.name != null) return r.settings.arguments;
+    }
+    return null;
+  }
+
   @override
   void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) => _routes.add(route);
   @override

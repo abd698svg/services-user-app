@@ -24,6 +24,15 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _obscurePassword = true;
   bool _isLoading = false;
   String? _errorMessage;
+
+  // 429 countdown (contract §7, §10): the action stays disabled until it ends.
+  late final RetryCooldown _cooldown = RetryCooldown(onTick: () {
+    if (mounted) setState(() {});
+  });
+
+  /// Banner text: the live 429 countdown wins over any other error.
+  String? get _bannerMessage =>
+      _cooldown.isActive ? retryAfterMessage(_cooldown.remaining) : _errorMessage;
   Map<String, String> _fieldErrors = {};
 
   @override
@@ -39,6 +48,7 @@ class _LoginScreenState extends State<LoginScreen> {
   void dispose() {
     _emailController.dispose();
     _passwordController.dispose();
+    _cooldown.dispose();
     super.dispose();
   }
 
@@ -117,11 +127,10 @@ class _LoginScreenState extends State<LoginScreen> {
           _isLoading = false;
         });
       } else if (response.statusCode == 429) {
-        final seconds = Api.retryAfterSeconds(response);
+        // §10: disable the action and wait the Retry-After seconds.
+        final started = _cooldown.start(Api.retryAfterSeconds(response));
         setState(() {
-          _errorMessage = seconds != null
-              ? 'تم تجاوز عدد المحاولات. حاول مرة أخرى بعد $seconds ثانية.'
-              : messageForCode(code);
+          _errorMessage = started ? null : messageForCode(code);
           _isLoading = false;
         });
       } else {
@@ -272,7 +281,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     const SizedBox(height: 16),
 
                     // Error Banner
-                    if (_errorMessage != null) ...[
+                    if (_bannerMessage != null) ...[
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
@@ -291,7 +300,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                _errorMessage!,
+                                _bannerMessage!,
                                 style: Theme.of(context).textTheme.bodyMedium
                                     ?.copyWith(
                                       color: Theme.of(context)
@@ -311,7 +320,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       label: 'تسجيل الدخول',
                       icon: Icons.login,
                       height: 52,
-                      onPressed: _isLoading ? null : _handleLogin,
+                      onPressed: (_isLoading || _cooldown.isActive) ? null : _handleLogin,
                       isLoading: _isLoading,
                     ),
                     const SizedBox(height: 24),

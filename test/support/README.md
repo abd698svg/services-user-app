@@ -26,11 +26,10 @@ TZ=Asia/Damascus flutter test test/my_requests_test.dart   # makes the UTC->loca
 - Before your fixes most tests should FAIL; each failure message names the contract rule.
 - A test that fails after you changed a label/format (e.g. date format, badge text) usually
   needs that one string updated — they are marked with "Adjust if…" comments.
-- Delete `clarification_test.dart` if you delete the clarification screen; the static tests
-  skip files that no longer exist.
 
 ## Assumptions about your code
 - Screens use top-level `package:http` calls (or a client created lazily at call time).
+- Other named routes are stubs: a flow test checks `log.top` and `log.topArguments` (what the screen passed on) and pops a result with `tester.state<NavigatorState>(find.byType(Navigator).first).pop(...)`.
 - Field order: change password = current/new/confirm; new request = title/description/location;
   edit profile = name first.
 - Existing Arabic labels are used as finders ("متابعة", "حفظ التغييرات", "تحديث كلمة المرور", tabs).
@@ -43,4 +42,5 @@ TZ=Asia/Damascus flutter test test/my_requests_test.dart   # makes the UTC->loca
 | `error_codes_test.dart` | screens show local text for each error `code`, never the server `message` |
 | `auth_flow_test.dart` | login, register, logout |
 | `static_refactor_test.dart` | greps the source for the 5 refactor rules |
-| `request_details_test.dart`, `my_requests_test.dart`, `change_password_test.dart`, `edit_profile_test.dart`, `new_request_test.dart`, `clarification_test.dart`, `session_test.dart`, `static_contract_test.dart` | screen-level fixes (see earlier README sections) |
+| `request_details_test.dart`, `my_requests_test.dart`, `change_password_test.dart`, `edit_profile_test.dart`, `session_test.dart`, `static_contract_test.dart` | screen-level fixes (see earlier README sections) |
+| `new_request_test.dart`, `ai_analysis_test.dart`, `clarification_test.dart`, `confirm_submission_test.dart` | the v1.4 request flow (`docs/request-flow.md`): draft hand-off, analyze → state table, solved, department pick, the only `POST /requests` |

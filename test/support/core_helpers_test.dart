@@ -1,4 +1,5 @@
-// Unit tests for lib/core/helpers.dart (localized, fieldErrors, messageForCode).
+// Unit tests for lib/core/helpers.dart (localized, fieldErrors, messageForCode,
+// retryAfterMessage, RetryCooldown).
 import 'package:flutter_test/flutter_test.dart';
 
 import 'core.dart';
@@ -70,6 +71,8 @@ void main() {
       'not_found',
       'validation_failed',
       'idempotency_key_reused',
+      'analysis_not_answered',
+      'analysis_already_submitted',
       'too_many_requests',
       'server_error',
     ];
@@ -88,6 +91,52 @@ void main() {
       expect(messageForCode('brand_new_code', fallback: 'خطأ ما'), 'خطأ ما');
       expect(messageForCode(null, fallback: 'خطأ ما'), 'خطأ ما');
       expect(messageForCode(null), isNotEmpty);
+    });
+  });
+
+  group('retryAfterMessage()', () {
+    test('is Arabic and contains the seconds', () {
+      final text = retryAfterMessage(42);
+      expect(_arabic.hasMatch(text), isTrue);
+      expect(text, contains('42'));
+    });
+  });
+
+  group('RetryCooldown', () {
+    testWidgets('counts down to zero and ticks every second', (tester) async {
+      var ticks = 0;
+      final cooldown = RetryCooldown(onTick: () => ticks++);
+
+      expect(cooldown.start(3), isTrue);
+      expect(cooldown.isActive, isTrue);
+      expect(cooldown.remaining, 3);
+      expect(ticks, 1);
+
+      await tester.pump(const Duration(seconds: 1));
+      expect(cooldown.remaining, 2);
+      await tester.pump(const Duration(seconds: 2));
+      expect(cooldown.remaining, 0);
+      expect(cooldown.isActive, isFalse);
+      expect(ticks, 4);
+
+      cooldown.dispose();
+    });
+
+    test('ignores a missing or non-positive Retry-After', () {
+      final cooldown = RetryCooldown(onTick: () {});
+      expect(cooldown.start(null), isFalse);
+      expect(cooldown.start(0), isFalse);
+      expect(cooldown.start(-5), isFalse);
+      expect(cooldown.isActive, isFalse);
+    });
+
+    testWidgets('cancel stops the countdown', (tester) async {
+      final cooldown = RetryCooldown(onTick: () {});
+      cooldown.start(10);
+      cooldown.cancel();
+      expect(cooldown.isActive, isFalse);
+      await tester.pump(const Duration(seconds: 2));
+      expect(cooldown.remaining, 0);
     });
   });
 }

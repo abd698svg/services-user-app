@@ -1,9 +1,24 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
+import '../core/api.dart';
+import '../core/app_header.dart';
 import '../core/app_theme.dart';
+import '../core/helpers.dart';
 import '../core/widgets/error_state_card.dart';
 import '../core/widgets/primary_gradient_button.dart';
 
+/// AI analysis step of the request flow (docs/request-flow.md §2–§4,
+/// contract v1.4 §5).
+///
+/// Receives the **draft** from New request, calls `POST /requests/analyze`,
+/// shows the result, and either marks it solved (`POST /analyses/{id}/solved`)
+/// or continues to Confirm submission with the **payload**.
+///
+/// Pops back to New request with `{'field_errors': Map<String, String>}` when
+/// the student has to fix the form (422 here, or a 422 relayed by Confirm).
 class AiAnalysisScreen extends StatefulWidget {
   const AiAnalysisScreen({Key? key}) : super(key: key);
 
@@ -12,52 +27,340 @@ class AiAnalysisScreen extends StatefulWidget {
 }
 
 class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
+  TextTheme get _text => Theme.of(context).textTheme;
+
   bool _isLoading = true;
   bool _hasError = false;
+  String? _errorMessage;
+  bool _argsLoaded = false;
+  bool _isSolving = false;
 
-  // Mock AI Analysis Data
-  final Map<String, dynamic> aiData = {
-    'type': 'Issue', // Issue, Service Request, Inquiry
-    'suggested_department': 'IT Support',
-    'category': 'الشبكات والاتصال',
-    'priority': 'Medium', // Low, Medium, High
-    'solution_available': true,
-    'solution_steps': [
-      'تأكد من تفعيل خاصية الواي فاي (Wi-Fi) في جهازك.',
-      'اختر شبكة الجامعة (YPU-Student) من قائمة الشبكات المتاحة.',
-      'قم بإدخال بيانات الدخول الخاصة بك (الرقم الجامعي وكلمة المرور).',
-      'إذا استمرت المشكلة، يرجى محاولة إعادة تشغيل جهازك.',
-    ],
-    'source_title': 'دليل الاتصال بشبكة الجامعة - IT Support',
-  };
+  /// The draft from New request (request-flow.md §2).
+  Map<String, dynamic>? _draft;
+
+  /// `response.analysis` from POST /requests/analyze.
+  Map<String, dynamic>? _analysis;
+
+  /// False once the server says the analysis can no longer be used (404).
+  bool _analysisUsable = true;
+
+  /// Department picked in Clarification; wins over the suggestion.
+  int? _chosenDepartmentId;
+  String? _chosenDepartmentName;
+
+  // 429 countdown (contract §7, §10).
+  late final RetryCooldown _cooldown = RetryCooldown(onTick: () {
+    if (mounted) setState(() {});
+  });
 
   @override
-  void initState() {
-    super.initState();
-    _fetchAnalysis();
-  }
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_argsLoaded) return;
+    _argsLoaded = true;
 
-  Future<void> _fetchAnalysis() async {
-    setState(() {
-      _isLoading = true;
-      _hasError = false;
-    });
-
-    // Simulate API Call for Analysis and RAG
-    await Future.delayed(const Duration(seconds: 2));
-
-    if (mounted) {
-      setState(() {
-        _isLoading = false;
-      });
+    final args = ModalRoute.of(context)?.settings.arguments;
+    if (args is Map &&
+        args['title'] is String &&
+        (args['title'] as String).trim().isNotEmpty &&
+        args['description'] is String &&
+        (args['description'] as String).trim().isNotEmpty) {
+      _draft = Map<String, dynamic>.from(args);
+      _fetchAnalysis();
+    } else {
+      _isLoading = false;
+      _hasError = true;
+      _errorMessage = 'لا توجد بيانات طلب لتحليلها. يرجى إنشاء الطلب من جديد.';
     }
   }
 
-  void _simulateAiError() {
+  @override
+  void dispose() {
+    _cooldown.dispose();
+    super.dispose();
+  }
+
+  // ---- analysis -------------------------------------------------------------
+
+  Future<void> _fetchAnalysis() async {
+    final draft = _draft;
+    if (draft == null || _cooldown.isActive) return;
+
     setState(() {
-      _hasError = true;
-      _isLoading = false;
+      _isLoading = true;
+      _hasError = false;
+      _errorMessage = null;
+      _analysis = null;
+      _analysisUsable = true;
+      _chosenDepartmentId = null;
+      _chosenDepartmentName = null;
     });
+
+    try {
+      final response = await Api.post(
+        '/requests/analyze',
+        body: {
+          'title': draft['title'],
+          'description': draft['description'],
+          if (draft['location'] != null) 'location': draft['location'],
+          if (draft['department_id'] is int)
+            'department_id': draft['department_id'],
+        },
+      ).timeout(const Duration(seconds: 30));
+
+      if (!mounted) return;
+      if (await Api.handleUnauthorized(context, response)) return;
+      if (!mounted) return;
+
+      if (response.statusCode == 200) {
+        final analysis = Api.decode(response)['analysis'];
+        if (analysis is Map && analysis['id'] is int) {
+          setState(() {
+            _analysis = Map<String, dynamic>.from(analysis);
+            _isLoading = false;
+          });
+          return;
+        }
+        _showFailure(messageForCode('server_error'));
+        return;
+      }
+
+      final code = Api.errorCode(response);
+
+      if (response.statusCode == 422) {
+        // Contract §7: title, description, location, department_id.
+        final errors = fieldErrors(Api.decode(response));
+        if (errors.isNotEmpty) {
+          Navigator.pop(context, {'field_errors': errors});
+          return;
+        }
+        _showFailure(messageForCode(code));
+        return;
+      }
+
+      if (response.statusCode == 429) {
+        final started = _cooldown.start(Api.retryAfterSeconds(response));
+        _showFailure(started ? null : messageForCode(code));
+        return;
+      }
+
+      _showFailure(
+        response.statusCode >= 500
+            ? messageForCode('server_error')
+            : messageForCode(code),
+      );
+    } on SessionExpired {
+      if (mounted) await Api.expireSession(context);
+    } on SocketException {
+      if (mounted) _showFailure(null);
+    } on TimeoutException {
+      if (mounted) _showFailure(null);
+    } catch (_) {
+      if (mounted) _showFailure(null);
+    }
+  }
+
+  /// Analysis could not be obtained. [message] null = the default text.
+  void _showFailure(String? message) {
+    setState(() {
+      _isLoading = false;
+      _hasError = true;
+      _analysis = null;
+      _errorMessage = message;
+    });
+  }
+
+  // ---- reading the analysis (contract §5, §6) ---------------------------
+
+  Map<String, dynamic> _mapOf(dynamic value) =>
+      value is Map ? Map<String, dynamic>.from(value) : <String, dynamic>{};
+
+  Map<String, dynamic> get _suggestion => _mapOf(_analysis?['suggestion']);
+  Map<String, dynamic> get _solution => _mapOf(_analysis?['solution']);
+
+  int? get _analysisId {
+    final id = _analysis?['id'];
+    return (id is int && _analysisUsable) ? id : null;
+  }
+
+  bool get _isSafetyRisk => _analysis?['safety_risk'] == true;
+
+  bool get _needsManualDepartment =>
+      _analysis?['status'] == 'unavailable' ||
+      _analysis?['needs_manual_department'] == true;
+
+  bool get _isAnswered => _solution['status'] == 'answered';
+
+  List<String> get _steps {
+    final steps = _solution['steps'];
+    if (steps is! List) return const [];
+    return steps.whereType<String>().where((s) => s.trim().isNotEmpty).toList();
+  }
+
+  List<String> get _sourceTitles {
+    final sources = _solution['sources'];
+    if (sources is! List) return const [];
+    return sources
+        .whereType<Map>()
+        .map((s) => s['title'])
+        .whereType<String>()
+        .where((t) => t.trim().isNotEmpty)
+        .toList();
+  }
+
+  String _typeLabel(dynamic type) {
+    switch (type?.toString()) {
+      case 'issue':
+        return 'مشكلة';
+      case 'service_request':
+        return 'طلب خدمة';
+      case 'inquiry':
+        return 'استفسار';
+      default:
+        return 'غير مصنف';
+    }
+  }
+
+  String get _categoryLabel {
+    final category = _suggestion['category'];
+    if (category is! Map) return 'غير مصنف';
+    return localized(category['name'], fallback: 'غير مصنف');
+  }
+
+  /// Department for the payload (request-flow.md §2): Clarification pick →
+  /// AI suggestion → department chosen on New request. Null = ask the student.
+  ({int id, String name})? get _department {
+    if (_chosenDepartmentId != null) {
+      return (id: _chosenDepartmentId!, name: _chosenDepartmentName ?? 'القسم');
+    }
+    final suggested = _suggestion['department'];
+    if (suggested is Map && suggested['id'] is int) {
+      return (
+        id: suggested['id'] as int,
+        name: localized(suggested['name'], fallback: 'القسم'),
+      );
+    }
+    final draftId = _draft?['department_id'];
+    if (draftId is int) {
+      return (id: draftId, name: _draft?['department_name']?.toString() ?? 'القسم');
+    }
+    return null;
+  }
+
+  // ---- actions ------------------------------------------------------------
+
+  /// "أحتاج إلى مساعدة إضافية" / "إرسال الطلب للقسم".
+  Future<void> _continueToSubmit() async {
+    final department = _department;
+    if (department == null) {
+      await _chooseDepartmentManually();
+      return;
+    }
+    await _openConfirm(department.id, department.name);
+  }
+
+  /// Clarification, then Confirm. Keeps the analysis when there is one.
+  Future<void> _chooseDepartmentManually() async {
+    final result = await Navigator.pushNamed(context, '/clarification');
+    if (!mounted) return;
+    if (result is! Map || result['department_id'] is! int) return;
+
+    final id = result['department_id'] as int;
+    final name = result['name']?.toString() ?? 'القسم';
+    setState(() {
+      _chosenDepartmentId = id;
+      _chosenDepartmentName = name;
+    });
+    await _openConfirm(id, name);
+  }
+
+  Future<void> _openConfirm(int departmentId, String departmentName) async {
+    final draft = _draft;
+    if (draft == null) return;
+
+    final result = await Navigator.pushNamed(
+      context,
+      '/confirm_submission',
+      arguments: <String, dynamic>{
+        'title': draft['title'],
+        'description': draft['description'],
+        'location': draft['location'],
+        'department_id': departmentId,
+        'department_name': departmentName,
+        'attachment_id': draft['attachment_id'],
+        'analysis_id': _analysisId,
+      },
+    );
+    if (!mounted) return;
+
+    // Confirm submission relays a 422 the student must fix on New request.
+    if (result is Map && result['field_errors'] is Map) {
+      Navigator.pop(context, result);
+      return;
+    }
+    // Confirm submission dropped an expired/used analysis_id.
+    if (result is Map && result['analysis_dropped'] == true) {
+      setState(() => _analysisUsable = false);
+    }
+  }
+
+  /// "تم حل مشكلتي": POST /analyses/{id}/solved (contract §5).
+  Future<void> _markSolved() async {
+    final id = _analysisId;
+    if (id == null || _isSolving) return;
+    setState(() => _isSolving = true);
+
+    void notify(String text) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+    }
+
+    try {
+      final response = await Api.post('/analyses/$id/solved')
+          .timeout(const Duration(seconds: 10));
+      if (!mounted) return;
+      if (await Api.handleUnauthorized(context, response)) return;
+      if (!mounted) return;
+
+      setState(() => _isSolving = false);
+      final code = Api.errorCode(response);
+
+      if (response.statusCode == 204) {
+        notify('سعدنا بحل مشكلتك!');
+        Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false);
+        return;
+      }
+      if (code == 'analysis_already_submitted') {
+        // A request already exists for this analysis: never submit it twice.
+        notify(messageForCode(code));
+        Navigator.pushNamedAndRemoveUntil(
+          context,
+          '/my_requests',
+          (route) => false,
+        );
+        return;
+      }
+      if (response.statusCode == 404) {
+        setState(() => _analysisUsable = false);
+        notify(messageForCode('not_found'));
+        return;
+      }
+      if (response.statusCode == 429) {
+        final seconds = Api.retryAfterSeconds(response);
+        notify(seconds != null ? retryAfterMessage(seconds) : messageForCode(code));
+        return;
+      }
+      notify(
+        response.statusCode >= 500
+            ? messageForCode('server_error')
+            : messageForCode(code), // 422 analysis_not_answered, 403, …
+      );
+    } on SessionExpired {
+      if (mounted) await Api.expireSession(context);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isSolving = false);
+      notify('تعذر الاتصال بالخادم. يرجى المحاولة مرة أخرى.');
+    }
   }
 
   @override
@@ -65,50 +368,25 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: AppColors.background,
-        appBar: AppBar(
-          backgroundColor: AppColors.surface,
-          elevation: 0,
-          scrolledUnderElevation: 0,
-          leading: IconButton(
-            icon: const Icon(Icons.arrow_back, color: AppColors.textPrimary),
-            onPressed: () => Navigator.pop(context),
-          ),
-          title: const Text(
-            'تحليل الطلب',
-            style: TextStyle(
-              fontFamily: 'IBM Plex Sans Arabic',
-              fontSize: 22,
-              fontWeight: FontWeight.w600,
-              color: AppColors.textPrimary,
-            ),
-          ),
-          centerTitle: true,
-          actions: [
-            // Demo toggle to simulate AI failure
-            TextButton(
-              onPressed: _simulateAiError,
-              child: const Text(
-                'محاكاة فشل AI',
-                style: TextStyle(
-                  fontFamily: 'IBM Plex Sans Arabic',
-                  fontSize: 12,
-                  color: AppColors.error,
-                ),
-              ),
-            ),
-          ],
-          bottom: const PreferredSize(
-            preferredSize: Size.fromHeight(1),
-            child: Divider(color: AppColors.border, height: 1, thickness: 1),
-          ),
+        appBar: AppHeader(
+          title: 'تحليل الطلب',
+          showBackButton: true,
+          onBack: () => Navigator.pop(context),
         ),
+        // State order follows request-flow.md §3: safety first.
         body: _isLoading
             ? _buildLoadingState()
-            : _hasError
+            : _hasError || _analysis == null
+            ? _buildErrorState()
+            : _isSafetyRisk
+            ? _buildSafetyState()
+            : _needsManualDepartment
             ? _buildErrorState()
             : _buildContent(),
-        bottomNavigationBar: (!_isLoading && !_hasError)
+        bottomNavigationBar:
+            !_isLoading &&
+                _analysis != null &&
+                (_isSafetyRisk || !_needsManualDepartment)
             ? _buildBottomActions()
             : null,
       ),
@@ -138,7 +416,7 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
-                  children: const [
+                  children: [
                     Icon(
                       Icons.auto_awesome,
                       size: 16,
@@ -147,12 +425,7 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
                     SizedBox(width: 6),
                     Text(
                       'اقتراح الذكاء الاصطناعي',
-                      style: TextStyle(
-                        fontFamily: 'IBM Plex Sans Arabic',
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.primaryDark, // orange-800
-                      ),
+                      style: _text.labelMedium?.copyWith(color: AppColors.primaryDark),
                     ),
                   ],
                 ),
@@ -160,13 +433,9 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
             ],
           ),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'قد يحتوي على أخطاء، ويمكنك تعديله.',
-            style: TextStyle(
-              fontFamily: 'IBM Plex Sans Arabic',
-              fontSize: 12,
-              color: AppColors.textSecondary, // ink-muted
-            ),
+            style: _text.bodySmall?.copyWith(color: AppColors.textSecondary),
           ),
           const SizedBox(height: 24),
 
@@ -175,47 +444,36 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'ملخص التحليل',
-                  style: TextStyle(
-                    fontFamily: 'IBM Plex Sans Arabic',
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
-                  ),
+                  style: _text.titleMedium,
                 ),
                 const SizedBox(height: 16),
-                _buildAnalysisRow('نوع الطلب', _getTypeLabel(aiData['type'])),
+                _buildAnalysisRow('نوع الطلب', _typeLabel(_suggestion['type'])),
                 const SizedBox(height: 12),
-                _buildAnalysisRow('الفئة', aiData['category']),
+                _buildAnalysisRow('الفئة', _categoryLabel),
+                if (_priorityKnown(_suggestion['priority'])) ...[
                 const SizedBox(height: 12),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
+                    Text(
                       'الأولوية',
-                      style: TextStyle(
-                        fontFamily: 'IBM Plex Sans Arabic',
-                        fontSize: 14,
-                        color: AppColors.textSecondary,
-                      ),
+                      style: _text.bodyMedium,
                     ),
-                    _buildPriorityChip(aiData['priority']),
+                    _buildPriorityChip(_suggestion['priority'].toString()),
                   ],
                 ),
+                ],
                 const SizedBox(height: 16),
                 const Divider(color: AppColors.border, height: 1),
                 const SizedBox(height: 16),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
+                    Text(
                       'القسم المقترح',
-                      style: TextStyle(
-                        fontFamily: 'IBM Plex Sans Arabic',
-                        fontSize: 14,
-                        color: AppColors.textSecondary,
-                      ),
+                      style: _text.bodyMedium,
                     ),
                     Container(
                       padding: const EdgeInsets.symmetric(
@@ -239,13 +497,8 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
                           ),
                           const SizedBox(width: 4),
                           Text(
-                            aiData['suggested_department'],
-                            style: const TextStyle(
-                              fontFamily: 'IBM Plex Sans Arabic',
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.statusNew, // orange-700
-                            ),
+                            _department?.name ?? 'غير محدد',
+                            style: _text.labelMedium?.copyWith(color: AppColors.statusNew),
                           ),
                         ],
                       ),
@@ -258,7 +511,7 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
           const SizedBox(height: 16),
 
           // Suggested Solution Card (RAG)
-          if (aiData['solution_available']) ...[
+          if (_isAnswered && _steps.isNotEmpty) ...[
             _buildSectionCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -278,22 +531,17 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
                         ),
                       ),
                       const SizedBox(width: 12),
-                      const Expanded(
+                      Expanded(
                         child: Text(
                           'الحل المقترح',
-                          style: TextStyle(
-                            fontFamily: 'IBM Plex Sans Arabic',
-                            fontSize: 18,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.textPrimary,
-                          ),
+                          style: _text.titleMedium,
                         ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 16),
                   // Steps
-                  ...List.generate(aiData['solution_steps'].length, (index) {
+                  ...List.generate(_steps.length, (index) {
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 12.0),
                       child: Row(
@@ -310,25 +558,15 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
                             child: Center(
                               child: Text(
                                 '${index + 1}',
-                                style: const TextStyle(
-                                  fontFamily: 'IBM Plex Sans Arabic',
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.statusNew,
-                                ),
+                                style: _text.labelMedium?.copyWith(fontWeight: FontWeight.w700, color: AppColors.statusNew),
                               ),
                             ),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Text(
-                              aiData['solution_steps'][index],
-                              style: const TextStyle(
-                                fontFamily: 'IBM Plex Sans Arabic',
-                                fontSize: 14,
-                                height: 1.5,
-                                color: AppColors.textSecondary,
-                              ),
+                              _steps[index],
+                              style: _text.bodyMedium,
                             ),
                           ),
                         ],
@@ -336,9 +574,12 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
                     );
                   }),
                   const SizedBox(height: 16),
-                  // Source Chip
-                  Row(
+                  // Source chips: one per article (contract §5 `sources`)
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
                     children: [
+                      for (final sourceTitle in _sourceTitles)
                       Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 10,
@@ -347,9 +588,7 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
                         decoration: BoxDecoration(
                           color: AppColors.surface,
                           borderRadius: BorderRadius.circular(AppRadius.pill),
-                          border: Border.all(
-                            color: AppColors.border,
-                          ), // border-soft
+                          border: Border.fromBorderSide(AppBorders.outline), // border-soft
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
@@ -361,12 +600,8 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
                             ),
                             const SizedBox(width: 6),
                             Text(
-                              'المصدر: ${aiData['source_title']}',
-                              style: const TextStyle(
-                                fontFamily: 'IBM Plex Sans Arabic',
-                                fontSize: 12,
-                                color: AppColors.textSecondary, // ink-secondary
-                              ),
+                              'المصدر: $sourceTitle',
+                              style: _text.bodySmall?.copyWith(color: AppColors.textSecondary),
                             ),
                           ],
                         ),
@@ -387,25 +622,16 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
                     color: AppColors.textSecondary,
                   ),
                   const SizedBox(height: 16),
-                  const Text(
+                  Text(
                     'لم نجد إرشادات مناسبة في قاعدة المعرفة',
                     textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontFamily: 'IBM Plex Sans Arabic',
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textPrimary,
-                    ),
+                    style: _text.titleMedium,
                   ),
                   const SizedBox(height: 8),
-                  const Text(
+                  Text(
                     'لا تقلق، يمكنك المتابعة وإنشاء طلب وسيقوم الفريق المختص بمساعدتك.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontFamily: 'IBM Plex Sans Arabic',
-                      fontSize: 14,
-                      color: AppColors.textSecondary,
-                    ),
+                    style: _text.bodyMedium,
                   ),
                 ],
               ),
@@ -425,14 +651,9 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
                 color: AppColors.statusNew,
                 size: 20,
               ),
-              label: const Text(
+              label: Text(
                 'تعديل الطلب',
-                style: TextStyle(
-                  fontFamily: 'IBM Plex Sans Arabic',
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.statusNew, // orange-700
-                ),
+                style: _text.titleMedium?.copyWith(color: AppColors.statusNew),
               ),
             ),
           ),
@@ -447,7 +668,7 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
       padding: const EdgeInsets.all(20.0),
       decoration: const BoxDecoration(
         color: AppColors.surface,
-        border: Border(top: BorderSide(color: AppColors.border, width: 1)),
+        border: Border(top: AppBorders.outline),
         boxShadow: [AppDecorations.softShadow],
       ),
       child: SafeArea(
@@ -457,22 +678,20 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
           children: [
             // Primary Action: I Still Need Help
             PrimaryGradientButton(
-              label: 'أحتاج إلى مساعدة إضافية',
-              icon: Icons.add,
-              height: 52,
-              onPressed: () {
-                // Navigate to C01 (Confirm Submission)
-                // Navigator.pushNamed(context, '/confirm_submission');
-              },
+              label: _isSafetyRisk ? 'إرسال الطلب للقسم' : 'أحتاج إلى مساعدة إضافية',
+              icon: _isSafetyRisk ? Icons.send : Icons.add,
+              onPressed: _isSolving ? null : _continueToSubmit,
             ),
+            // "Solved" only for an answered, still-usable analysis (contract §5).
+            if (!_isSafetyRisk && _isAnswered && _analysisId != null) ...[
             const SizedBox(height: 12),
             // Secondary Action: This Solved My Issue
             Container(
               width: double.infinity,
-              height: 52,
+              height: 58,
               decoration: BoxDecoration(
                 color: AppColors.surface,
-                borderRadius: BorderRadius.circular(AppRadius.sm),
+                borderRadius: BorderRadius.circular(AppRadius.md),
                 border: Border.all(
                   color: AppColors.primaryDark,
                   width: 1,
@@ -481,32 +700,18 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
               child: Material(
                 color: Colors.transparent,
                 child: InkWell(
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
-                  onTap: () {
-                    // Ends the help journey, navigate to Home
-                    // Navigator.popUntil(context, ModalRoute.withName('/home'));
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text(
-                          'تم إغلاق الطلب بنجاح. نتمنى لك يوماً سعيداً!',
-                        ),
-                      ),
-                    );
-                  },
-                  child: const Center(
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  onTap: _isSolving ? null : _markSolved,
+                  child: Center(
                     child: Text(
                       'تم حل مشكلتي',
-                      style: TextStyle(
-                        fontFamily: 'IBM Plex Sans Arabic',
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.statusNew, // orange-700
-                      ),
+                      style: _text.labelLarge?.copyWith(color: AppColors.statusNew),
                     ),
                   ),
                 ),
               ),
             ),
+            ],
           ],
         ),
       ),
@@ -519,8 +724,8 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: AppColors.border),
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.fromBorderSide(AppBorders.outline),
         boxShadow: const [AppDecorations.softShadow],
       ),
       child: child,
@@ -533,37 +738,19 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
       children: [
         Text(
           label,
-          style: const TextStyle(
-            fontFamily: 'IBM Plex Sans Arabic',
-            fontSize: 14,
-            color: AppColors.textSecondary,
-          ),
+          style: _text.bodyMedium,
         ),
         Text(
           value,
-          style: const TextStyle(
-            fontFamily: 'IBM Plex Sans Arabic',
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-            color: AppColors.textPrimary,
-          ),
+          style: _text.bodyMedium?.copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
         ),
       ],
     );
   }
 
-  String _getTypeLabel(String type) {
-    switch (type) {
-      case 'Issue':
-        return 'مشكلة تقنية';
-      case 'Service Request':
-        return 'طلب خدمة';
-      case 'Inquiry':
-        return 'استفسار';
-      default:
-        return type;
-    }
-  }
+  /// Contract §6 priority codes; anything else hides the chip.
+  bool _priorityKnown(dynamic priority) =>
+      priority == 'low' || priority == 'medium' || priority == 'high';
 
   Widget _buildPriorityChip(String priority) {
     Color bgColor;
@@ -571,17 +758,17 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
     String label;
 
     switch (priority) {
-      case 'High':
+      case 'high':
         bgColor = AppColors.priorityHigh; // orange-200
         textColor = AppColors.primaryDark; // orange-800
         label = 'عالية';
         break;
-      case 'Medium':
+      case 'medium':
         bgColor = AppColors.primaryLight; // orange-100
         textColor = AppColors.primaryDark;
         label = 'متوسطة';
         break;
-      case 'Low':
+      case 'low':
       default:
         bgColor = Colors.transparent;
         textColor = AppColors.statusNew;
@@ -595,17 +782,12 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
         color: bgColor,
         borderRadius: BorderRadius.circular(AppRadius.pill),
         border: Border.all(
-          color: priority == 'Low' ? AppColors.primaryMid : Colors.transparent,
+          color: priority == 'low' ? AppColors.primaryMid : Colors.transparent,
         ),
       ),
       child: Text(
         label,
-        style: TextStyle(
-          fontFamily: 'IBM Plex Sans Arabic',
-          fontSize: 12,
-          fontWeight: priority == 'High' ? FontWeight.w700 : FontWeight.w500,
-          color: textColor,
-        ),
+        style: _text.labelMedium?.copyWith(fontWeight: priority == 'high' ? FontWeight.w700 : FontWeight.w500, color: textColor),
       ),
     );
   }
@@ -629,7 +811,7 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
             height: 200,
             decoration: BoxDecoration(
               color: AppColors.primarySoft,
-              borderRadius: BorderRadius.circular(AppRadius.lg),
+              borderRadius: BorderRadius.circular(AppRadius.card),
             ),
           ),
           const SizedBox(height: 16),
@@ -637,9 +819,75 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
             height: 250,
             decoration: BoxDecoration(
               color: AppColors.primarySoft,
-              borderRadius: BorderRadius.circular(AppRadius.lg),
+              borderRadius: BorderRadius.circular(AppRadius.card),
             ),
           ),
+        ],
+      ),
+    );
+  }
+
+  /// Text for the error / manual-department state (request-flow.md §3 row 2, §4).
+  String get _errorStateMessage {
+    if (_cooldown.isActive) return retryAfterMessage(_cooldown.remaining);
+    if (_analysis != null && _analysis!['status'] != 'unavailable') {
+      // status success + needs_manual_department
+      return 'لم نتمكن من تحديد القسم المناسب تلقائياً. يرجى اختيار القسم المسؤول عن طلبك.';
+    }
+    return _errorMessage ??
+        'تعذر إكمال التحليل الآلي. حدث انقطاع في الاتصال أو خطأ في الخدمة.';
+  }
+
+  /// Row 1 of request-flow.md §3 (contract §5: shown whenever safety_risk is
+  /// true). No solution or steps are ever shown here.
+  Widget _buildSafetyState() {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(20.0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildSectionCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: const BoxDecoration(
+                        color: AppColors.errorBackground,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.warning_amber_rounded,
+                        color: AppColors.error,
+                        size: 20,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'قد يكون هناك خطر على السلامة',
+                        style: _text.titleMedium,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'لن نعرض خطوات حل لهذا الطلب. ابتعد عن مصدر الخطر، وأرسل الطلب ليتعامل معه القسم المختص في أقرب وقت.',
+                  style: _text.bodyMedium,
+                ),
+                if (_department != null) ...[
+                  const SizedBox(height: 16),
+                  const Divider(color: AppColors.border, height: 1),
+                  const SizedBox(height: 16),
+                  _buildAnalysisRow('القسم المقترح', _department!.name),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 24),
         ],
       ),
     );
@@ -653,43 +901,37 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             ErrorStateCard(
-              message: 'تعذر إكمال التحليل الآلي. حدث انقطاع في الاتصال أو خطأ في الخدمة.',
+              message: _errorStateMessage,
               onRetry: _fetchAnalysis,
               showRetryButton: false,
             ),
+            // No draft (screen opened without a request): nothing to act on.
+            if (_draft != null) ...[
             const SizedBox(height: 24),
             PrimaryGradientButton(
               label: 'اختيار القسم يدوياً',
               icon: Icons.apartment,
-              height: 52,
-              onPressed: () {
-                // Navigate to S08 (Manual Department Selection)
-                // Navigator.pushNamed(context, '/clarification');
-              },
+              onPressed: _chooseDepartmentManually,
             ),
             const SizedBox(height: 12),
             SizedBox(
               width: double.infinity,
-              height: 52,
+              height: 58,
               child: OutlinedButton(
-                onPressed: _fetchAnalysis,
+                onPressed: _cooldown.isActive ? null : _fetchAnalysis,
                 style: OutlinedButton.styleFrom(
                   side: const BorderSide(color: AppColors.statusNew, width: 1),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                    borderRadius: BorderRadius.circular(AppRadius.md),
                   ),
                 ),
-                child: const Text(
+                child: Text(
                   'إعادة المحاولة',
-                  style: TextStyle(
-                    fontFamily: 'IBM Plex Sans Arabic',
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.statusNew,
-                  ),
+                  style: _text.titleMedium?.copyWith(color: AppColors.statusNew),
                 ),
               ),
             ),
+            ],
           ],
         ),
       ),
