@@ -8,6 +8,7 @@ import '../core/app_header.dart';
 import '../core/app_theme.dart';
 import '../core/helpers.dart';
 import '../core/widgets/error_state_card.dart';
+import '../core/widgets/mascot2.dart' show UniversityMascotWidget;
 import '../core/widgets/primary_gradient_button.dart';
 
 /// AI analysis step of the request flow (docs/request-flow.md §2–§4,
@@ -44,9 +45,16 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
   /// False once the server says the analysis can no longer be used (404).
   bool _analysisUsable = true;
 
-  /// Department picked in Clarification; wins over the suggestion.
+  /// Department picked by the student; wins over the AI suggestion.
   int? _chosenDepartmentId;
   String? _chosenDepartmentName;
+
+  List<Map<String, dynamic>> _departments = [];
+  bool _isLoadingDepartments = false;
+  String? _departmentError;
+
+  /// 422 `department_id` message relayed by Confirm submission.
+  String? _departmentFieldError;
 
   // 429 countdown (contract §7, §10).
   late final RetryCooldown _cooldown = RetryCooldown(onTick: () {
@@ -66,6 +74,7 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
         args['description'] is String &&
         (args['description'] as String).trim().isNotEmpty) {
       _draft = Map<String, dynamic>.from(args);
+      _loadDepartments();
       _fetchAnalysis();
     } else {
       _isLoading = false;
@@ -94,6 +103,7 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
       _analysisUsable = true;
       _chosenDepartmentId = null;
       _chosenDepartmentName = null;
+      _departmentFieldError = null;
     });
 
     try {
@@ -103,8 +113,6 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
           'title': draft['title'],
           'description': draft['description'],
           if (draft['location'] != null) 'location': draft['location'],
-          if (draft['department_id'] is int)
-            'department_id': draft['department_id'],
         },
       ).timeout(const Duration(seconds: 30));
 
@@ -170,6 +178,84 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
     });
   }
 
+  Future<void> _loadDepartments() async {
+    if (!mounted) return;
+    setState(() {
+      _isLoadingDepartments = true;
+      _departmentError = null;
+    });
+
+    try {
+      final response = await Api.get('/departments')
+          .timeout(const Duration(seconds: 10));
+
+      if (!mounted) return;
+      if (await Api.handleUnauthorized(context, response)) return;
+      if (!mounted) return;
+
+      if (response.statusCode == 200) {
+        final data = Api.decode(response);
+        final items = (data['data'] as List?) ?? const [];
+        setState(() {
+          _departments = items
+              .whereType<Map>()
+              .where((item) => item['id'] is int)
+              .map<Map<String, dynamic>>((item) {
+                return {
+                  'id': item['id'] as int,
+                  'slug': item['slug'] as String? ?? '',
+                  'name': localized(item['name'], fallback: 'قسم'),
+                };
+              })
+              .toList();
+          _isLoadingDepartments = false;
+        });
+        return;
+      }
+
+      setState(() {
+        _departmentError = 'تعذر تحميل قائمة الأقسام.';
+        _isLoadingDepartments = false;
+      });
+    } on SessionExpired {
+      if (mounted) await Api.expireSession(context);
+    } on SocketException {
+      if (mounted) {
+        setState(() {
+          _departmentError = 'تعذر الاتصال بالخادم لتحميل الأقسام.';
+          _isLoadingDepartments = false;
+        });
+      }
+    } on TimeoutException {
+      if (mounted) {
+        setState(() {
+          _departmentError = 'تعذر الاتصال بالخادم لتحميل الأقسام.';
+          _isLoadingDepartments = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _departmentError = 'تعذر الاتصال بالخادم لتحميل الأقسام.';
+          _isLoadingDepartments = false;
+        });
+      }
+    }
+  }
+
+  IconData _departmentIconForSlug(String slug) {
+    switch (slug) {
+      case 'it_support':
+        return Icons.computer_rounded;
+      case 'maintenance_facilities':
+        return Icons.build_rounded;
+      case 'student_affairs':
+        return Icons.school_rounded;
+      default:
+        return Icons.business_rounded;
+    }
+  }
+
   // ---- reading the analysis (contract §5, §6) ---------------------------
 
   Map<String, dynamic> _mapOf(dynamic value) =>
@@ -227,51 +313,36 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
     return localized(category['name'], fallback: 'غير مصنف');
   }
 
-  /// Department for the payload (request-flow.md §2): Clarification pick →
-  /// AI suggestion → department chosen on New request. Null = ask the student.
+  int? get _suggestedDepartmentId {
+    final suggested = _suggestion['department'];
+    final id = suggested is Map ? suggested['id'] : null;
+    return id is int ? id : null;
+  }
+
+  /// Student's pick, else the AI suggestion. Null = the student must choose.
   ({int id, String name})? get _department {
     if (_chosenDepartmentId != null) {
       return (id: _chosenDepartmentId!, name: _chosenDepartmentName ?? 'القسم');
     }
-    final suggested = _suggestion['department'];
-    if (suggested is Map && suggested['id'] is int) {
-      return (
-        id: suggested['id'] as int,
-        name: localized(suggested['name'], fallback: 'القسم'),
-      );
-    }
-    final draftId = _draft?['department_id'];
-    if (draftId is int) {
-      return (id: draftId, name: _draft?['department_name']?.toString() ?? 'القسم');
-    }
-    return null;
+    final id = _suggestedDepartmentId;
+    if (id == null || _departmentFieldError != null) return null;
+    final suggested = _suggestion['department'] as Map;
+    return (id: id, name: localized(suggested['name'], fallback: 'القسم'));
   }
+
+  /// The server only applies category/type to the suggested department.
+  bool get _isOverridden =>
+      _chosenDepartmentId != null &&
+      _suggestedDepartmentId != null &&
+      _chosenDepartmentId != _suggestedDepartmentId;
 
   // ---- actions ------------------------------------------------------------
 
-  /// "أحتاج إلى مساعدة إضافية" / "إرسال الطلب للقسم".
+  /// "أحتاج إلى مساعدة إضافية" / "إرسال الطلب للقسم" / "متابعة".
   Future<void> _continueToSubmit() async {
     final department = _department;
-    if (department == null) {
-      await _chooseDepartmentManually();
-      return;
-    }
+    if (department == null) return;
     await _openConfirm(department.id, department.name);
-  }
-
-  /// Clarification, then Confirm. Keeps the analysis when there is one.
-  Future<void> _chooseDepartmentManually() async {
-    final result = await Navigator.pushNamed(context, '/clarification');
-    if (!mounted) return;
-    if (result is! Map || result['department_id'] is! int) return;
-
-    final id = result['department_id'] as int;
-    final name = result['name']?.toString() ?? 'القسم';
-    setState(() {
-      _chosenDepartmentId = id;
-      _chosenDepartmentName = name;
-    });
-    await _openConfirm(id, name);
   }
 
   Future<void> _openConfirm(int departmentId, String departmentName) async {
@@ -295,6 +366,17 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
 
     // Confirm submission relays a 422 the student must fix on New request.
     if (result is Map && result['field_errors'] is Map) {
+      final errors = result['field_errors'] as Map;
+      // A department error alone is fixed here, on the picker.
+      if (errors.length == 1 && errors.containsKey('department_id')) {
+        setState(() {
+          _departmentFieldError = errors['department_id'].toString();
+          _chosenDepartmentId = null;
+          _chosenDepartmentName = null;
+        });
+        await _loadDepartments();
+        return;
+      }
       Navigator.pop(context, result);
       return;
     }
@@ -376,17 +458,14 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
         // State order follows request-flow.md §3: safety first.
         body: _isLoading
             ? _buildLoadingState()
-            : _hasError || _analysis == null
+            : _draft == null
             ? _buildErrorState()
             : _isSafetyRisk
             ? _buildSafetyState()
-            : _needsManualDepartment
+            : _hasError || _analysis == null || _needsManualDepartment
             ? _buildErrorState()
             : _buildContent(),
-        bottomNavigationBar:
-            !_isLoading &&
-                _analysis != null &&
-                (_isSafetyRisk || !_needsManualDepartment)
+        bottomNavigationBar: !_isLoading && _draft != null
             ? _buildBottomActions()
             : null,
       ),
@@ -449,6 +528,12 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
                   style: _text.titleMedium,
                 ),
                 const SizedBox(height: 16),
+                if (_isOverridden)
+                  Text(
+                    'غيّرت القسم المقترح، لذلك لن يُطبَّق تصنيف الذكاء الاصطناعي على طلبك.',
+                    style: _text.bodyMedium,
+                  )
+                else ...[
                 _buildAnalysisRow('نوع الطلب', _typeLabel(_suggestion['type'])),
                 const SizedBox(height: 12),
                 _buildAnalysisRow('الفئة', _categoryLabel),
@@ -465,49 +550,12 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
                   ],
                 ),
                 ],
-                const SizedBox(height: 16),
-                const Divider(color: AppColors.border, height: 1),
-                const SizedBox(height: 16),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'القسم المقترح',
-                      style: _text.bodyMedium,
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.primarySoft, // orange-50
-                        borderRadius: BorderRadius.circular(AppRadius.pill),
-                        border: Border.all(
-                          color: AppColors.priorityHigh,
-                        ), // orange-200
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            Icons.business_outlined,
-                            size: 14,
-                            color: AppColors.statusNew,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            _department?.name ?? 'غير محدد',
-                            style: _text.labelMedium?.copyWith(color: AppColors.statusNew),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
+                ],
               ],
             ),
           ),
+          const SizedBox(height: 24),
+          _buildDepartmentPicker(),
           const SizedBox(height: 16),
 
           // Suggested Solution Card (RAG)
@@ -678,12 +726,21 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
           children: [
             // Primary Action: I Still Need Help
             PrimaryGradientButton(
-              label: _isSafetyRisk ? 'إرسال الطلب للقسم' : 'أحتاج إلى مساعدة إضافية',
+              label: _isSafetyRisk
+                  ? 'إرسال الطلب للقسم'
+                  : _needsManualDepartment || _analysis == null
+                  ? 'متابعة'
+                  : 'أحتاج إلى مساعدة إضافية',
               icon: _isSafetyRisk ? Icons.send : Icons.add,
-              onPressed: _isSolving ? null : _continueToSubmit,
+              onPressed: _isSolving || _department == null
+                  ? null
+                  : _continueToSubmit,
             ),
             // "Solved" only for an answered, still-usable analysis (contract §5).
-            if (!_isSafetyRisk && _isAnswered && _analysisId != null) ...[
+            if (!_isSafetyRisk &&
+                !_needsManualDepartment &&
+                _isAnswered &&
+                _analysisId != null) ...[
             const SizedBox(height: 12),
             // Secondary Action: This Solved My Issue
             Container(
@@ -793,36 +850,34 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
   }
 
   Widget _buildLoadingState() {
-    return Padding(
-      padding: const EdgeInsets.all(20.0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 150,
-            height: 32,
-            decoration: BoxDecoration(
-              color: AppColors.primarySoft,
-              borderRadius: BorderRadius.circular(AppRadius.pill),
+    // Smaller phones get a smaller mascot; it never grows past 280.
+    final double mascotSize =
+        (MediaQuery.sizeOf(context).width * 0.75).clamp(0.0, 280.0).toDouble();
+
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(20.0),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            UniversityMascotWidget(size: mascotSize),
+            const SizedBox(height: 24),
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                'جارٍ تحليل طلبك...',
+                textAlign: TextAlign.center,
+                style: _text.titleMedium,
+              ),
             ),
-          ),
-          const SizedBox(height: 24),
-          Container(
-            height: 200,
-            decoration: BoxDecoration(
-              color: AppColors.primarySoft,
-              borderRadius: BorderRadius.circular(AppRadius.card),
+            const SizedBox(height: 8),
+            Text(
+              'قد يستغرق ذلك بضع ثوانٍ.',
+              textAlign: TextAlign.center,
+              style: _text.bodyMedium?.copyWith(color: AppColors.textSecondary),
             ),
-          ),
-          const SizedBox(height: 16),
-          Container(
-            height: 250,
-            decoration: BoxDecoration(
-              color: AppColors.primarySoft,
-              borderRadius: BorderRadius.circular(AppRadius.card),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -878,16 +933,11 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
                   'لن نعرض خطوات حل لهذا الطلب. ابتعد عن مصدر الخطر، وأرسل الطلب ليتعامل معه القسم المختص في أقرب وقت.',
                   style: _text.bodyMedium,
                 ),
-                if (_department != null) ...[
-                  const SizedBox(height: 16),
-                  const Divider(color: AppColors.border, height: 1),
-                  const SizedBox(height: 16),
-                  _buildAnalysisRow('القسم المقترح', _department!.name),
-                ],
               ],
             ),
           ),
           const SizedBox(height: 24),
+          _buildDepartmentPicker(),
         ],
       ),
     );
@@ -908,11 +958,7 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
             // No draft (screen opened without a request): nothing to act on.
             if (_draft != null) ...[
             const SizedBox(height: 24),
-            PrimaryGradientButton(
-              label: 'اختيار القسم يدوياً',
-              icon: Icons.apartment,
-              onPressed: _chooseDepartmentManually,
-            ),
+            _buildDepartmentPicker(),
             const SizedBox(height: 12),
             SizedBox(
               width: double.infinity,
@@ -932,6 +978,163 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
               ),
             ),
             ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ---- department picker ------------------------------------------------
+
+  Widget _buildDepartmentPicker() {
+    if (_isLoadingDepartments) {
+      return Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          border: const Border.fromBorderSide(AppBorders.outline),
+          boxShadow: const [AppDecorations.softShadow],
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: AppColors.primary,
+              ),
+            ),
+            SizedBox(width: 12),
+            Text(
+              'جارٍ تجهيز قائمة الأقسام...',
+              style: _text.bodyMedium,
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (_departmentError != null) {
+      return ErrorStateCard(
+        message: _departmentError!,
+        onRetry: _loadDepartments,
+      );
+    }
+
+    if (_departments.isEmpty) {
+      return Text(
+        'لا توجد أقسام متاحة حالياً.',
+        style: _text.bodyMedium,
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(Icons.info_outline, size: 18, color: AppColors.primary),
+            SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                _suggestedDepartmentId == null
+                    ? 'اختر القسم المسؤول عن طلبك.'
+                    : 'القسم المقترح محدد مسبقاً، ويمكنك تغييره إذا لم يكن مناسباً.',
+                style: _text.bodyMedium,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        if (_departmentFieldError != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Text(
+              _departmentFieldError!,
+              style: _text.bodySmall?.copyWith(color: AppColors.error),
+            ),
+          ),
+        ..._departments.map(_buildDepartmentCard),
+      ],
+    );
+  }
+
+  Widget _buildDepartmentCard(Map<String, dynamic> dept) {
+    final id = dept['id'] as int;
+    final isSelected = _department?.id == id;
+    final icon = _departmentIconForSlug(dept['slug'] as String? ?? '');
+
+    return GestureDetector(
+      onTap: () => setState(() {
+        _chosenDepartmentId = id;
+        _chosenDepartmentName = dept['name'] as String?;
+        _departmentFieldError = null;
+      }),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: isSelected ? AppColors.primarySoft : AppColors.surface,
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          border: const Border.fromBorderSide(AppBorders.outline),
+          boxShadow: const [AppDecorations.softShadow],
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              decoration: const BoxDecoration(
+                color: AppColors.primarySoft,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, color: AppColors.statusNew, size: 24),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    dept['name'] as String? ?? '',
+                    style: _text.titleMedium?.copyWith(
+                      fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+                    ),
+                  ),
+                  if (id == _suggestedDepartmentId)
+                    Text(
+                      'اقتراح الذكاء الاصطناعي',
+                      style: _text.bodySmall?.copyWith(color: AppColors.primaryDark),
+                    ),
+                ],
+              ),
+            ),
+            Container(
+              width: 20,
+              height: 20,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: isSelected ? AppColors.primary : AppColors.border,
+                  width: 1,
+                ),
+              ),
+              child: isSelected
+                  ? Center(
+                      child: Container(
+                        width: 10,
+                        height: 10,
+                        decoration: BoxDecoration(
+                          color: AppColors.primary,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    )
+                  : null,
+            ),
           ],
         ),
       ),

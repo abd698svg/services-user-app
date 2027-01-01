@@ -8,7 +8,6 @@ import '../core/api.dart';
 import '../core/helpers.dart';
 import '../core/app_header.dart';
 import '../core/app_theme.dart';
-import '../core/widgets/error_state_card.dart';
 import '../core/widgets/primary_gradient_button.dart';
 
 /// First step of the request flow (docs/request-flow.md §2): collects the
@@ -38,18 +37,7 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
   String? _imageError;
   String? _attachmentId;
 
-  // Department state (optional: empty = automatic triage, decision 6)
-  List<Map<String, dynamic>> _departments = [];
-  bool _isLoadingDepartments = false;
-  String? _departmentError;
   Map<String, String> _fieldErrors = const {};
-  int? _selectedDepartmentId;
-
-  @override
-  void initState() {
-    super.initState();
-    _initialize();
-  }
 
   @override
   void dispose() {
@@ -57,88 +45,6 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
     _descriptionController.dispose();
     _locationController.dispose();
     super.dispose();
-  }
-
-  Future<void> _initialize() async {
-    await _loadDepartments();
-  }
-
-  Future<void> _loadDepartments() async {
-    if (!mounted) return;
-    setState(() {
-      _isLoadingDepartments = true;
-      _departmentError = null;
-    });
-
-    try {
-      final response = await Api.get('/departments')
-          .timeout(const Duration(seconds: 10));
-
-      if (!mounted) return;
-      if (await Api.handleUnauthorized(context, response)) return;
-      if (!mounted) return;
-
-      if (response.statusCode == 200) {
-        final data = Api.decode(response);
-        final items = (data['data'] as List?) ?? const [];
-        setState(() {
-          _departments = items
-              .whereType<Map>()
-              .where((item) => item['id'] is int)
-              .map<Map<String, dynamic>>((item) {
-                return {
-                  'id': item['id'] as int,
-                  'slug': item['slug'] as String? ?? '',
-                  'name': localized(item['name'], fallback: 'قسم'),
-                };
-              })
-              .toList();
-          _isLoadingDepartments = false;
-        });
-        return;
-      }
-
-      setState(() {
-        _departmentError = 'تعذر تحميل قائمة الأقسام.';
-        _isLoadingDepartments = false;
-      });
-    } on SessionExpired {
-      if (mounted) await Api.expireSession(context);
-    } on SocketException {
-      if (mounted) {
-        setState(() {
-          _departmentError = 'تعذر الاتصال بالخادم لتحميل الأقسام.';
-          _isLoadingDepartments = false;
-        });
-      }
-    } on TimeoutException {
-      if (mounted) {
-        setState(() {
-          _departmentError = 'تعذر الاتصال بالخادم لتحميل الأقسام.';
-          _isLoadingDepartments = false;
-        });
-      }
-    } catch (_) {
-      if (mounted) {
-        setState(() {
-          _departmentError = 'تعذر الاتصال بالخادم لتحميل الأقسام.';
-          _isLoadingDepartments = false;
-        });
-      }
-    }
-  }
-
-  IconData _departmentIconForSlug(String slug) {
-    switch (slug) {
-      case 'it_support':
-        return Icons.computer_rounded;
-      case 'maintenance_facilities':
-        return Icons.build_rounded;
-      case 'student_affairs':
-        return Icons.school_rounded;
-      default:
-        return Icons.business_rounded;
-    }
   }
 
   /// Clears the error of the field the student just changed.
@@ -249,13 +155,10 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
 
     // 2. Hand the draft to AI analysis (request-flow.md §2).
     final location = _locationController.text.trim();
-    final selected = _departments.where((d) => d['id'] == _selectedDepartmentId);
     final draft = <String, dynamic>{
       'title': _titleController.text.trim(),
       'description': _descriptionController.text.trim(),
       'location': location.isEmpty ? null : location,
-      'department_id': _selectedDepartmentId,
-      'department_name': selected.isEmpty ? null : selected.first['name'],
       'attachment_id': _attachmentId,
     };
 
@@ -276,7 +179,7 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
 
   /// Shows 422 field errors relayed from analyze or submit (contract §7).
   void _applyServerErrors(Map<String, String> errors) {
-    const inlineKeys = {'title', 'description', 'location', 'department_id'};
+    const inlineKeys = {'title', 'description', 'location'};
     setState(() {
       final attachmentError = errors['attachment_id'];
       if (attachmentError != null) {
@@ -445,13 +348,6 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
                     ),
                   ),
 
-                  // Optional department (request-flow.md decision 6):
-                  // empty = automatic triage, chosen = manual mode.
-                  const SizedBox(height: 24),
-                  _buildDepartmentPicker(),
-
-                  const SizedBox(height: 24),
-
                   // Attachment
                   Text(
                     'إرفاق صورة (اختياري)',
@@ -601,7 +497,7 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
                     const SizedBox(height: 16),
                   ],
 
-                  // Continue → AI analysis (the department is optional)
+                  // Continue → AI analysis (department is chosen there)
                   PrimaryGradientButton(
                     label: 'متابعة',
                     icon: Icons.arrow_forward,
@@ -613,153 +509,6 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
               ),
             ),
           ),
-        ),
-      ),
-    );
-  }
-
-  // ---------------------------------------------------------------------------
-  // Department picker widgets
-  // ---------------------------------------------------------------------------
-
-  Widget _buildDepartmentPicker() {
-    if (_isLoadingDepartments) {
-      return Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(AppRadius.card),
-          border: const Border.fromBorderSide(AppBorders.outline),
-          boxShadow: const [AppDecorations.softShadow],
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            SizedBox(
-              width: 20,
-              height: 20,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: AppColors.primary,
-              ),
-            ),
-            SizedBox(width: 12),
-            Text(
-              'جارٍ تجهيز قائمة الأقسام...',
-              style: _text.bodyMedium,
-            ),
-          ],
-        ),
-      );
-    }
-
-    if (_departmentError != null) {
-      return ErrorStateCard(
-        message: _departmentError!,
-        onRetry: _loadDepartments,
-      );
-    }
-
-    if (_departments.isEmpty) {
-      return Text(
-        'لا توجد أقسام متاحة حالياً.',
-        style: _text.bodyMedium,
-      );
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Icon(Icons.info_outline, size: 18, color: AppColors.primary),
-            SizedBox(width: 6),
-            Expanded(
-              child: Text(
-                'اختياري: إذا كنت تعرف القسم المسؤول فاختره، وإلا سنقترحه تلقائياً.',
-                style: _text.bodyMedium,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        if (_fieldErrors['department_id'] != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Text(
-              _fieldErrors['department_id']!,
-              style: _text.bodySmall?.copyWith(color: AppColors.error),
-            ),
-          ),
-        ..._departments.map(_buildDepartmentCard),
-      ],
-    );
-  }
-
-  Widget _buildDepartmentCard(Map<String, dynamic> dept) {
-    final id = dept['id'] as int;
-    final isSelected = _selectedDepartmentId == id;
-    final icon = _departmentIconForSlug(dept['slug'] as String? ?? '');
-
-    return GestureDetector(
-      onTap: () {
-        _payloadEdited("department_id");
-        // Tap again to clear: the department is optional.
-        setState(() => _selectedDepartmentId = isSelected ? null : id);
-      },
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: isSelected ? AppColors.primarySoft : AppColors.surface,
-          borderRadius: BorderRadius.circular(AppRadius.card),
-          border: const Border.fromBorderSide(AppBorders.outline),
-          boxShadow: const [AppDecorations.softShadow],
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 48,
-              height: 48,
-              decoration: const BoxDecoration(
-                color: AppColors.primarySoft,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(icon, color: AppColors.statusNew, size: 24),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Text(
-                dept['name'] as String? ?? '',
-                style: _text.titleMedium?.copyWith(
-                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
-                ),
-              ),
-            ),
-            Container(
-              width: 20,
-              height: 20,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: isSelected ? AppColors.primary : AppColors.border,
-                  width: 1,
-                ),
-              ),
-              child: isSelected
-                  ? Center(
-                      child: Container(
-                        width: 10,
-                        height: 10,
-                        decoration: BoxDecoration(
-                          color: AppColors.primary,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                    )
-                  : null,
-            ),
-          ],
         ),
       ),
     );
