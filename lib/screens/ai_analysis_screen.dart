@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
 
 import '../core/api.dart';
@@ -57,9 +58,11 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
   String? _departmentFieldError;
 
   // 429 countdown (contract §7, §10).
-  late final RetryCooldown _cooldown = RetryCooldown(onTick: () {
-    if (mounted) setState(() {});
-  });
+  late final RetryCooldown _cooldown = RetryCooldown(
+    onTick: () {
+      if (mounted) setState(() {});
+    },
+  );
 
   @override
   void didChangeDependencies() {
@@ -428,7 +431,9 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
       }
       if (response.statusCode == 429) {
         final seconds = Api.retryAfterSeconds(response);
-        notify(seconds != null ? retryAfterMessage(seconds) : messageForCode(code));
+        notify(
+          seconds != null ? retryAfterMessage(seconds) : messageForCode(code),
+        );
         return;
       }
       notify(
@@ -504,7 +509,9 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
                     SizedBox(width: 6),
                     Text(
                       'اقتراح الذكاء الاصطناعي',
-                      style: _text.labelMedium?.copyWith(color: AppColors.primaryDark),
+                      style: _text.labelMedium?.copyWith(
+                        color: AppColors.primaryDark,
+                      ),
                     ),
                   ],
                 ),
@@ -523,10 +530,7 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'ملخص التحليل',
-                  style: _text.titleMedium,
-                ),
+                Text('ملخص التحليل', style: _text.titleMedium),
                 const SizedBox(height: 16),
                 if (_isOverridden)
                   Text(
@@ -534,22 +538,22 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
                     style: _text.bodyMedium,
                   )
                 else ...[
-                _buildAnalysisRow('نوع الطلب', _typeLabel(_suggestion['type'])),
-                const SizedBox(height: 12),
-                _buildAnalysisRow('الفئة', _categoryLabel),
-                if (_priorityKnown(_suggestion['priority'])) ...[
-                const SizedBox(height: 12),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'الأولوية',
-                      style: _text.bodyMedium,
+                  _buildAnalysisRow(
+                    'نوع الطلب',
+                    _typeLabel(_suggestion['type']),
+                  ),
+                  const SizedBox(height: 12),
+                  _buildAnalysisRow('الفئة', _categoryLabel),
+                  if (_priorityKnown(_suggestion['priority'])) ...[
+                    const SizedBox(height: 12),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text('الأولوية', style: _text.bodyMedium),
+                        _buildPriorityChip(_suggestion['priority'].toString()),
+                      ],
                     ),
-                    _buildPriorityChip(_suggestion['priority'].toString()),
                   ],
-                ),
-                ],
                 ],
               ],
             ),
@@ -580,10 +584,7 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
                       ),
                       const SizedBox(width: 12),
                       Expanded(
-                        child: Text(
-                          'الحل المقترح',
-                          style: _text.titleMedium,
-                        ),
+                        child: Text('الحل المقترح', style: _text.titleMedium),
                       ),
                     ],
                   ),
@@ -606,15 +607,19 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
                             child: Center(
                               child: Text(
                                 '${index + 1}',
-                                style: _text.labelMedium?.copyWith(fontWeight: FontWeight.w700, color: AppColors.statusNew),
+                                style: _text.labelMedium?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.statusNew,
+                                ),
                               ),
                             ),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
-                            child: Text(
+                            child: AutoSizeText(
                               _steps[index],
                               style: _text.bodyMedium,
+                              minFontSize: 12,
                             ),
                           ),
                         ],
@@ -628,32 +633,41 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
                     runSpacing: 8,
                     children: [
                       for (final sourceTitle in _sourceTitles)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 6,
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.surface,
+                            borderRadius: BorderRadius.circular(AppRadius.pill),
+                            border: Border.fromBorderSide(
+                              AppBorders.outline,
+                            ), // border-soft
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.description_outlined,
+                                size: 14,
+                                color: AppColors.textSecondary,
+                              ),
+                              const SizedBox(width: 6),
+                              Flexible(
+                                child: AutoSizeText(
+                                  'المصدر: $sourceTitle',
+                                  style: _text.bodySmall?.copyWith(
+                                    color: AppColors.textSecondary,
+                                  ),
+                                  maxLines: 2,
+                                  minFontSize: 10,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                        decoration: BoxDecoration(
-                          color: AppColors.surface,
-                          borderRadius: BorderRadius.circular(AppRadius.pill),
-                          border: Border.fromBorderSide(AppBorders.outline), // border-soft
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.description_outlined,
-                              size: 14,
-                              color: AppColors.textSecondary,
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              'المصدر: $sourceTitle',
-                              style: _text.bodySmall?.copyWith(color: AppColors.textSecondary),
-                            ),
-                          ],
-                        ),
-                      ),
                     ],
                   ),
                 ],
@@ -741,33 +755,35 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
                 !_needsManualDepartment &&
                 _isAnswered &&
                 _analysisId != null) ...[
-            const SizedBox(height: 12),
-            // Secondary Action: This Solved My Issue
-            Container(
-              width: double.infinity,
-              height: 58,
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(AppRadius.md),
-                border: Border.all(
-                  color: AppColors.primaryDark,
-                  width: 1,
-                ), // orange-600
-              ),
-              child: Material(
-                color: Colors.transparent,
-                child: InkWell(
+              const SizedBox(height: 12),
+              // Secondary Action: This Solved My Issue
+              Container(
+                width: double.infinity,
+                height: 58,
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
                   borderRadius: BorderRadius.circular(AppRadius.md),
-                  onTap: _isSolving ? null : _markSolved,
-                  child: Center(
-                    child: Text(
-                      'تم حل مشكلتي',
-                      style: _text.labelLarge?.copyWith(color: AppColors.statusNew),
+                  border: Border.all(
+                    color: AppColors.primaryDark,
+                    width: 1,
+                  ), // orange-600
+                ),
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    onTap: _isSolving ? null : _markSolved,
+                    child: Center(
+                      child: Text(
+                        'تم حل مشكلتي',
+                        style: _text.labelLarge?.copyWith(
+                          color: AppColors.statusNew,
+                        ),
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
             ],
           ],
         ),
@@ -791,15 +807,22 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
 
   Widget _buildAnalysisRow(String label, String value) {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          label,
-          style: _text.bodyMedium,
-        ),
-        Text(
-          value,
-          style: _text.bodyMedium?.copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+        Expanded(flex: 2, child: Text(label, style: _text.bodyMedium)),
+        const SizedBox(width: 12),
+        Expanded(
+          flex: 3,
+          child: AutoSizeText(
+            value,
+            textAlign: TextAlign.end,
+            style: _text.bodyMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+              color: AppColors.textPrimary,
+            ),
+            maxLines: 2,
+            minFontSize: 12,
+            overflow: TextOverflow.ellipsis,
+          ),
         ),
       ],
     );
@@ -844,15 +867,19 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
       ),
       child: Text(
         label,
-        style: _text.labelMedium?.copyWith(fontWeight: priority == 'high' ? FontWeight.w700 : FontWeight.w500, color: textColor),
+        style: _text.labelMedium?.copyWith(
+          fontWeight: priority == 'high' ? FontWeight.w700 : FontWeight.w500,
+          color: textColor,
+        ),
       ),
     );
   }
 
   Widget _buildLoadingState() {
     // Smaller phones get a smaller mascot; it never grows past 280.
-    final double mascotSize =
-        (MediaQuery.sizeOf(context).width * 0.75).clamp(0.0, 280.0).toDouble();
+    final double mascotSize = (MediaQuery.sizeOf(context).width * 0.75)
+        .clamp(0.0, 280.0)
+        .toDouble();
 
     return Center(
       child: SingleChildScrollView(
@@ -957,26 +984,31 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
             ),
             // No draft (screen opened without a request): nothing to act on.
             if (_draft != null) ...[
-            const SizedBox(height: 24),
-            _buildDepartmentPicker(),
-            const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              height: 58,
-              child: OutlinedButton(
-                onPressed: _cooldown.isActive ? null : _fetchAnalysis,
-                style: OutlinedButton.styleFrom(
-                  side: const BorderSide(color: AppColors.statusNew, width: 1),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(AppRadius.md),
+              const SizedBox(height: 24),
+              _buildDepartmentPicker(),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                height: 58,
+                child: OutlinedButton(
+                  onPressed: _cooldown.isActive ? null : _fetchAnalysis,
+                  style: OutlinedButton.styleFrom(
+                    side: const BorderSide(
+                      color: AppColors.statusNew,
+                      width: 1,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                    ),
+                  ),
+                  child: Text(
+                    'إعادة المحاولة',
+                    style: _text.titleMedium?.copyWith(
+                      color: AppColors.statusNew,
+                    ),
                   ),
                 ),
-                child: Text(
-                  'إعادة المحاولة',
-                  style: _text.titleMedium?.copyWith(color: AppColors.statusNew),
-                ),
               ),
-            ),
             ],
           ],
         ),
@@ -1008,10 +1040,7 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
               ),
             ),
             SizedBox(width: 12),
-            Text(
-              'جارٍ تجهيز قائمة الأقسام...',
-              style: _text.bodyMedium,
-            ),
+            Text('جارٍ تجهيز قائمة الأقسام...', style: _text.bodyMedium),
           ],
         ),
       );
@@ -1025,10 +1054,7 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
     }
 
     if (_departments.isEmpty) {
-      return Text(
-        'لا توجد أقسام متاحة حالياً.',
-        style: _text.bodyMedium,
-      );
+      return Text('لا توجد أقسام متاحة حالياً.', style: _text.bodyMedium);
     }
 
     return Column(
@@ -1040,9 +1066,7 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
             SizedBox(width: 6),
             Expanded(
               child: Text(
-                _suggestedDepartmentId == null
-                    ? 'اختر القسم المسؤول عن طلبك.'
-                    : 'القسم المقترح محدد مسبقاً، ويمكنك تغييره إذا لم يكن مناسباً.',
+                _suggestedDepartmentId == null ? 'اختر القسم المسؤول عن طلبك.' : 'القسم المقترح محدد مسبقاً، ويمكنك تغييره إذا لم يكن مناسباً.',
                 style: _text.bodyMedium,
               ),
             ),
@@ -1101,13 +1125,17 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
                   Text(
                     dept['name'] as String? ?? '',
                     style: _text.titleMedium?.copyWith(
-                      fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+                      fontWeight: isSelected
+                          ? FontWeight.w700
+                          : FontWeight.w600,
                     ),
                   ),
                   if (id == _suggestedDepartmentId)
                     Text(
                       'اقتراح الذكاء الاصطناعي',
-                      style: _text.bodySmall?.copyWith(color: AppColors.primaryDark),
+                      style: _text.bodySmall?.copyWith(
+                        color: AppColors.primaryDark,
+                      ),
                     ),
                 ],
               ),

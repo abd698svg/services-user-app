@@ -102,7 +102,7 @@ No `Provider`, `Bloc`, `Cubit`, `ChangeNotifier`, `GetX`, or Riverpod declaratio
 
 ### 2.4 Network layer
 - HTTP client: `package:http` `http.Response`, `http.MultipartRequest` and `http.MultipartFile`. — `lib/core/api.dart`, class `Api`, methods `send`, `upload`.
-- Base URL: `API_BASE_URL` compile-time value via `String.fromEnvironment`, default is a private/local address (key/port not reproduced; the exact code exists in `lib/core/api.dart`, class `ApiConfig`, static `baseUrl`). The key name is `API_BASE_URL` and there is no public/private address printed here per the report rule.
+- Base URL: `API_BASE_URL` compile-time value via `String.fromEnvironment`, default is `https://smart-services-d5z7.onrender.com/api`. The key is configured in `lib/core/api.dart`, class `ApiConfig`, static `baseUrl`; local/development environments can override it at build/run time.
 - Headers: authenticated JSON requests add `Accept: application/json`, `Accept-Language: language`, optional `Content-Type: application/json`, and `Authorization: Bearer <token>`; login/register use `auth: false`. — `lib/core/api.dart`, class `Api`, method `send`.
 - Multipart upload headers: `Accept: application/json`, `Accept-Language`, `Authorization: Bearer <token>` and optional headers. — `lib/core/api.dart`, class `Api`, method `upload`.
 - Interceptors: NOT FOUND. No HTTP interceptor package or interceptor class exists. Central session handling is implemented manually after responses. — searched `lib/`; `lib/core/api.dart`, `handleUnauthorized`.

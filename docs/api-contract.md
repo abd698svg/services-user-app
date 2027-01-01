@@ -31,6 +31,7 @@ with `/api` (for example `POST /login` means `POST {baseUrl}/login`).
 
 | Environment | Base URL |
 |---|---|
+| Production (Render) | `https://smart-services-d5z7.onrender.com/api` |
 | Development machine | `http://127.0.0.1:8000/api` |
 | Android emulator | `http://10.0.2.2:8000/api` |
 | Physical device on the same network | `http://<computer-LAN-IP>:8000/api` (for example `http://192.168.1.25:8000/api`) |

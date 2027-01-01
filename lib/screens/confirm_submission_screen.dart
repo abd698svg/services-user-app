@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
 
 import '../core/app_header.dart';
@@ -40,13 +41,16 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
   bool _analysisDropped = false;
 
   // 429 countdown (contract §7, §10).
-  late final RetryCooldown _cooldown = RetryCooldown(onTick: () {
-    if (mounted) setState(() {});
-  });
+  late final RetryCooldown _cooldown = RetryCooldown(
+    onTick: () {
+      if (mounted) setState(() {});
+    },
+  );
 
   /// Banner text: the live 429 countdown wins over any other error.
-  String? get _bannerMessage =>
-      _cooldown.isActive ? retryAfterMessage(_cooldown.remaining) : _errorMessage;
+  String? get _bannerMessage => _cooldown.isActive
+      ? retryAfterMessage(_cooldown.remaining)
+      : _errorMessage;
 
   /// Form fields the student fixes on New request (contract §7 keys).
   static const _formFields = {
@@ -64,7 +68,10 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
   }
 
   void _leave() {
-    Navigator.pop(context, _analysisDropped ? {'analysis_dropped': true} : null);
+    Navigator.pop(
+      context,
+      _analysisDropped ? {'analysis_dropped': true} : null,
+    );
   }
 
   static String _generateUuid() {
@@ -247,108 +254,128 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
               ),
               boxShadow: [AppDecorations.softShadow],
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Drag Handle
-                Center(
-                  child: Container(
-                    width: 36,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: AppColors.priorityHigh, // orange-200
-                      borderRadius: BorderRadius.circular(AppRadius.xs),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 24),
-                Text(
-                  'تأكيد الإرسال',
-                  style: _text.titleLarge,
-                ),
-                const SizedBox(height: 16),
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: AppColors.primarySoft, // orange-50
-                    borderRadius: BorderRadius.circular(AppRadius.sm),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _payload?['title']?.toString() ?? '',
-                        style: _text.titleMedium,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.9,
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Drag Handle
+                    Center(
+                      child: Container(
+                        width: 36,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: AppColors.priorityHigh, // orange-200
+                          borderRadius: BorderRadius.circular(AppRadius.xs),
+                        ),
                       ),
-                      const SizedBox(height: 8),
-                      Row(
+                    ),
+                    const SizedBox(height: 24),
+                    Text('تأكيد الإرسال', style: _text.titleLarge),
+                    const SizedBox(height: 16),
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: AppColors.primarySoft, // orange-50
+                        borderRadius: BorderRadius.circular(AppRadius.sm),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Icon(
-                            Icons.business_outlined,
-                            size: 16,
-                            color: AppColors.statusNew,
+                          AutoSizeText(
+                            _payload?['title']?.toString() ?? '',
+                            style: _text.titleMedium,
+                            maxLines: 3,
+                            minFontSize: 12,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                          const SizedBox(width: 4),
-                          Text(
-                            'القسم المستهدف: ${_payload?['department_name']?.toString() ?? ''}',
-                            style: _text.bodyMedium?.copyWith(color: AppColors.statusNew),
+                          const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              const Icon(
+                                Icons.business_outlined,
+                                size: 16,
+                                color: AppColors.statusNew,
+                              ),
+                              const SizedBox(width: 4),
+                              Expanded(
+                                child: AutoSizeText(
+                                  'القسم المستهدف: ${_payload?['department_name']?.toString() ?? ''}',
+                                  style: _text.bodyMedium?.copyWith(
+                                    color: AppColors.statusNew,
+                                  ),
+                                  maxLines: 2,
+                                  minFontSize: 11,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  'سيتم إرسال طلبك إلى القسم المسؤول لمتابعته. هل أنت متأكد من رغبتك في الإرسال؟',
-                  style: _text.bodyMedium,
-                ),
-                const SizedBox(height: 24),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Container(
-                        height: 58,
-                        decoration: BoxDecoration(
-                          color: AppColors.surface,
-                          borderRadius: BorderRadius.circular(AppRadius.sm),
-                          border: Border.all(
-                            color: AppColors.primaryDark,
-                            width: 1,
-                          ),
-                        ),
-                        child: Material(
-                          color: Colors.transparent,
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(AppRadius.sm),
-                            onTap: () => Navigator.of(sheetContext).pop(),
-                            child: Center(
-                              child: Text(
-                                'إلغاء',
-                                style: _text.labelLarge?.copyWith(color: AppColors.statusNew),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      'سيتم إرسال طلبك إلى القسم المسؤول لمتابعته. هل أنت متأكد من رغبتك في الإرسال؟',
+                      style: _text.bodyMedium,
+                    ),
+                    const SizedBox(height: 24),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Container(
+                            height: 58,
+                            decoration: BoxDecoration(
+                              color: AppColors.surface,
+                              borderRadius: BorderRadius.circular(AppRadius.sm),
+                              border: Border.all(
+                                color: AppColors.primaryDark,
+                                width: 1,
+                              ),
+                            ),
+                            child: Material(
+                              color: Colors.transparent,
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.sm,
+                                ),
+                                onTap: () => Navigator.of(sheetContext).pop(),
+                                child: Center(
+                                  child: Text(
+                                    'إلغاء',
+                                    style: _text.labelLarge?.copyWith(
+                                      color: AppColors.statusNew,
+                                    ),
+                                  ),
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          flex: 2,
+                          child: PrimaryGradientButton(
+                            label: 'إرسال الطلب',
+                            icon: Icons.send,
+                            onPressed: () {
+                              Navigator.of(sheetContext).pop();
+                              _submitRequest();
+                            },
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      flex: 2,
-                      child: PrimaryGradientButton(
-                        label: 'إرسال الطلب',
-                        icon: Icons.send,
-                        onPressed: () {
-                          Navigator.of(sheetContext).pop();
-                          _submitRequest();
-                        },
-                      ),
+                    SizedBox(
+                      height: MediaQuery.of(sheetContext).padding.bottom,
                     ),
                   ],
                 ),
-                SizedBox(height: MediaQuery.of(sheetContext).padding.bottom),
-              ],
+              ),
             ),
           ),
         );
@@ -371,18 +398,18 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
         }
       },
       child: Directionality(
-      textDirection: TextDirection.rtl,
-      child: Scaffold(
-        appBar: _isSuccess
-            ? null
-            : AppHeader(
-              title: 'مراجعة الطلب',
-              showBackButton: true,
-              onBack: _leave,
-            ),
-        body: _isSuccess ? _buildSuccessState() : _buildReviewState(),
-        bottomNavigationBar: !_isSuccess ? _buildStickyBottomBar() : null,
-      ),
+        textDirection: TextDirection.rtl,
+        child: Scaffold(
+          appBar: _isSuccess
+              ? null
+              : AppHeader(
+                  title: 'مراجعة الطلب',
+                  showBackButton: true,
+                  onBack: _leave,
+                ),
+          body: _isSuccess ? _buildSuccessState() : _buildReviewState(),
+          bottomNavigationBar: !_isSuccess ? _buildStickyBottomBar() : null,
+        ),
       ),
     );
   }
@@ -410,9 +437,14 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
                   ),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: Text(
+                    child: AutoSizeText(
                       _bannerMessage!,
-                      style: _text.bodyMedium?.copyWith(color: AppColors.errorText),
+                      style: _text.bodyMedium?.copyWith(
+                        color: AppColors.errorText,
+                      ),
+                      maxLines: 4,
+                      minFontSize: 11,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                 ],
@@ -420,10 +452,7 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
             ),
             const SizedBox(height: 16),
           ],
-          Text(
-            'تأكيد البيانات',
-            style: _text.titleLarge,
-          ),
+          Text('تأكيد البيانات', style: _text.titleLarge),
           const SizedBox(height: 8),
           Text(
             'يرجى مراجعة تفاصيل طلبك أدناه قبل الإرسال النهائي.',
@@ -444,12 +473,17 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
               children: [
                 Text(
                   'عنوان الطلب',
-                  style: _text.bodySmall?.copyWith(color: AppColors.textSecondary),
+                  style: _text.bodySmall?.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
                 ),
                 const SizedBox(height: 4),
-                Text(
+                AutoSizeText(
                   _payload?['title']?.toString() ?? '',
                   style: _text.titleMedium,
+                  maxLines: 3,
+                  minFontSize: 12,
+                  overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 16),
                 const Divider(color: AppColors.border, height: 1),
@@ -457,23 +491,29 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      'القسم المستهدف',
-                      style: _text.bodyMedium,
+                    Expanded(
+                      child: Text('القسم المستهدف', style: _text.bodyMedium),
                     ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.primarySoft,
-                        borderRadius: BorderRadius.circular(AppRadius.pill),
-                        border: Border.all(color: AppColors.priorityHigh),
-                      ),
-                      child: Text(
-                        _payload?['department_name']?.toString() ?? '',
-                        style: _text.labelMedium?.copyWith(color: AppColors.statusNew),
+                    Flexible(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.primarySoft,
+                          borderRadius: BorderRadius.circular(AppRadius.pill),
+                          border: Border.all(color: AppColors.priorityHigh),
+                        ),
+                        child: AutoSizeText(
+                          _payload?['department_name']?.toString() ?? '',
+                          style: _text.labelMedium?.copyWith(
+                            color: AppColors.statusNew,
+                          ),
+                          maxLines: 2,
+                          minFontSize: 10,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                     ),
                   ],
@@ -536,10 +576,13 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
               style: _text.headlineLarge,
             ),
             const SizedBox(height: 8),
-            Text(
+            AutoSizeText(
               'رقم الطلب الخاص بك هو #$_requestId. يمكنك متابعة حالة الطلب من صفحة طلباتي.',
               textAlign: TextAlign.center,
               style: _text.bodyLarge?.copyWith(color: AppColors.textSecondary),
+              maxLines: 4,
+              minFontSize: 12,
+              overflow: TextOverflow.ellipsis,
             ),
             const SizedBox(height: 40),
 
@@ -570,7 +613,9 @@ class _ConfirmSubmissionScreenState extends State<ConfirmSubmissionScreen> {
                   child: Center(
                     child: Text(
                       'عرض الطلب',
-                      style: _text.labelLarge?.copyWith(color: AppColors.statusNew),
+                      style: _text.labelLarge?.copyWith(
+                        color: AppColors.statusNew,
+                      ),
                     ),
                   ),
                 ),

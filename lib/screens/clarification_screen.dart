@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
 
 import '../core/api.dart';
@@ -180,78 +181,78 @@ class _ClarificationScreenState extends State<ClarificationScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                  // Manual department selection (request-flow.md decision 7)
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: AppColors.error.withValues(
-                            alpha: 0.08,
-                          ), // error tint
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.warning_amber_rounded,
-                          color: AppColors.error, // error
-                          size: 24,
-                        ),
+                // Manual department selection (request-flow.md decision 7)
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: AppColors.error.withValues(
+                          alpha: 0.08,
+                        ), // error tint
+                        shape: BoxShape.circle,
                       ),
-                      const SizedBox(width: 12),
-                      const Expanded(
-                        child: Text(
-                          'تعذر تحديد القسم تلقائياً',
-                          style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.ink,
-                          ),
-                        ),
+                      child: const Icon(
+                        Icons.warning_amber_rounded,
+                        color: AppColors.error, // error
+                        size: 24,
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  const Text(
-                    'لم نتمكن من تحليل طلبك بشكل كافٍ لتحديد القسم المسؤول. يرجى اختيار القسم الأقرب لطبيعة طلبك يدوياً:',
-                    style: TextStyle(
-                      fontSize: 14,
-                      height: 1.5,
-                      color: AppColors.inkMuted,
                     ),
-                  ),
-                  const SizedBox(height: 24),
-
-                  if (_isLoadingDepartments)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 24.0),
-                      child: Center(
-                        child: CircularProgressIndicator(
-                          color: AppColors.primary,
+                    const SizedBox(width: 12),
+                    const Expanded(
+                      child: Text(
+                        'تعذر تحديد القسم تلقائياً',
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.ink,
                         ),
                       ),
-                    )
-                  else if (_departmentsError != null)
-                    ErrorStateCard(
-                      message: _departmentsError!,
-                      onRetry: _loadDepartments,
-                    )
-                  else
-                    // Department Options
-                    ..._departments.map((dept) {
-                      return _buildSelectableDepartmentCard(
-                        title: dept['name'],
-                        description: dept['description'],
-                        icon: dept['icon'],
-                        isSelected: _selectedDepartmentId == dept['id'],
-                        onTap: () {
-                          setState(() {
-                            _selectedDepartmentId = dept['id'];
-                          });
-                        },
-                      );
-                    }),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                const Text(
+                  'لم نتمكن من تحليل طلبك بشكل كافٍ لتحديد القسم المسؤول. يرجى اختيار القسم الأقرب لطبيعة طلبك يدوياً:',
+                  style: TextStyle(
+                    fontSize: 14,
+                    height: 1.5,
+                    color: AppColors.inkMuted,
+                  ),
+                ),
+                const SizedBox(height: 24),
 
-                  const SizedBox(height: 24),
+                if (_isLoadingDepartments)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 24.0),
+                    child: Center(
+                      child: CircularProgressIndicator(
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  )
+                else if (_departmentsError != null)
+                  ErrorStateCard(
+                    message: _departmentsError!,
+                    onRetry: _loadDepartments,
+                  )
+                else
+                  // Department Options
+                  ..._departments.map((dept) {
+                    return _buildSelectableDepartmentCard(
+                      title: dept['name'],
+                      description: dept['description'],
+                      icon: dept['icon'],
+                      isSelected: _selectedDepartmentId == dept['id'],
+                      onTap: () {
+                        setState(() {
+                          _selectedDepartmentId = dept['id'];
+                        });
+                      },
+                    );
+                  }),
+
+                const SizedBox(height: 24),
 
                 // Bottom Actions
                 Row(
@@ -349,7 +350,7 @@ class _ClarificationScreenState extends State<ClarificationScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
+                  AutoSizeText(
                     title,
                     style: TextStyle(
                       fontSize: 16,
@@ -358,15 +359,21 @@ class _ClarificationScreenState extends State<ClarificationScreen> {
                           : FontWeight.w600,
                       color: AppColors.ink,
                     ),
+                    maxLines: 2,
+                    minFontSize: 12,
+                    overflow: TextOverflow.ellipsis,
                   ),
                   if (description != null && description.isNotEmpty) ...[
                     const SizedBox(height: 4),
-                    Text(
+                    AutoSizeText(
                       description,
                       style: const TextStyle(
                         fontSize: 14,
                         color: AppColors.statusUnknown,
                       ),
+                      maxLines: 4,
+                      minFontSize: 11,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ],
                 ],
